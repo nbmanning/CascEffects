@@ -48,6 +48,8 @@ vars_sum <- c(
 )
 
 # Description of filters
+# PICK UP HERE BY RUNNING STRICTER FILTER (BIG6G80) ------------
+# CHANGE WITH EACH RUN ########
 desc_DiD <- 
   "Filters: \n
 BOTH Groups A & E: 
@@ -57,7 +59,7 @@ Intl Trade <0.2 (A) >0.8 (E) \n
 
 ONLY Group E: 
 Mean Intl Trade >1Q; 
-Pre-Shock Big 6 Trade >0.5"
+Pre-Shock Big 6 Trade >0.8"
 
 
 # 1) Load TRASE & Clean --------------------
@@ -183,6 +185,7 @@ soy_df <- soy_df %>%
 # add result to table
 
 soy_df <- soy_df %>% left_join(soy_df_big6, by = "muni_id")
+
 
 ## 1.1) Add BR where missing to get proportions -----------
 
@@ -375,6 +378,15 @@ mean_intl_volume <- soy_df_split %>%
 soy_df_split <- soy_df_split %>%
   left_join(mean_intl_volume, by = "muni_id")
 
+# TEST ############################
+
+### 1.2.1) Calculate 3 year rolling sum here -------
+# t_soy_df_split_3yr_area <- 
+#   soy_df_split
+
+##############################################
+
+
 # calculate std. dev as a substitute for trade instability - i.e. lower SD = more stable = lower trade instability
 # OLD WAY 
 # trade_instability <- soy_df_split %>%
@@ -529,7 +541,9 @@ df_groupE <- soy_df_split %>%
 #x_intl_volume_threshold <- 1000
 x_intl_volume_threshold <- as.numeric(quantile(df_groupE$mean_intl_volume, 0.25))
 
-# NEW filters
+
+
+## 1.3) Apply filters HERE -------
 soy_df_split2 <- soy_df_split %>%
   filter(
     n_pre >= 3,
@@ -546,7 +560,7 @@ soy_df_split2 <- soy_df_split %>%
       prop_intl_alltime >= 0.80 &
         sd_prop_intl < v_trade_inst_q1 &
         mean_intl_volume > x_intl_volume_threshold &
-        exp_prop_big6_pre > 0.50
+        exp_prop_big6_pre > 0.80
       ~ "E",
       
       TRUE ~ NA_character_
@@ -556,7 +570,7 @@ soy_df_split2 <- soy_df_split %>%
 # test group membership with new filters 
 table(soy_df_split2$group_alltime[soy_df_split2$destination=="TOTAL" & soy_df_split2$year==2013])
 
-## 1.3) Optional sensitivity analysis for raw intl. trade volume threshold filter ###########
+## 1.4) Optional sensitivity analysis for raw intl. trade volume threshold filter ###########
 thresh_max <- 200000
 thresh_int <- 250
 thresh_ex <- x_intl_volume_threshold
@@ -642,7 +656,7 @@ ggplot(df_groupE,
   scale_x_log10()
 
 
-## 1.4) set new filters as main df ----
+## 1.5) set new filters as main df ----
 soy_df_split <- soy_df_split2
 
 
@@ -867,7 +881,7 @@ df_rvc_agg <- df_rvc %>%
     years = paste0(year-1,"-",year)
   )
 
-## 3.4) Get 3-Year Rolling Sum ----------
+## 3.4) Get 3-Year Rolling Sum Land Conversion ----------
 # CHECK if each has municipality has all the years
 df_rvc_agg %>%
   group_by(
@@ -928,8 +942,8 @@ df_mapb <- df_rvc_agg_full %>%
     ha_trans_mapb = ha,
     ha_3yr_trans_mapb = ha_3yr
   )
-
 ## 3.5) Merge df from DiD with df of RVCs to filter land change per category pre-post  ------
+names(df_mapb)
 
 # double-check df_alltime has all years 
 df_alltime %>%
@@ -950,7 +964,36 @@ df_alltime_mapb <- left_join(df_alltime, df_mapb, by = c('year', 'muni_id'))
 glimpse(df_alltime_mapb)
 head(df_alltime_mapb)
 
-## 3.6) SAVE --------- 
+
+#4) Soy Area Harvested ------
+## 4.0) Import & clean from TRASE as a proxy (they only use area planted, not harvested) ----
+
+# load data
+csv_source_soyarea <- read.csv(paste0(folder_source, "TRASE_spatial-metrics-brazil-soy-soy_area_municipality.csv"))
+
+df_soyarea_p_trase <- csv_source_soyarea %>%   
+  rename(region_t)
+  # Convert TRASE municipality IDs to numeric IBGE codes
+  mutate(
+    muni_id = as.numeric(sub("^BR-", "", muni_id))
+  ) %>% 
+  filter(muni_id %in% muni_codes_cerr) %>% 
+  select()
+
+# filter to munis in analysis 
+
+# check for missing data 
+
+# calculate rolling 3-year sum 
+
+# merge with df
+
+# TO-DO 4.1) import from SIDRA ---
+
+
+
+
+# 5) SAVE --------- 
 # Save to CSV
 write.csv(
   df_alltime_mapb,
@@ -962,3 +1005,4 @@ write.csv(
 saveRDS(
   df_alltime_mapb,
   "../Data_Derived/df_did_propalltime_mapb_filtered.rds")
+
