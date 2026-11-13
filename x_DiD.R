@@ -378,15 +378,6 @@ mean_intl_volume <- soy_df_split %>%
 soy_df_split <- soy_df_split %>%
   left_join(mean_intl_volume, by = "muni_id")
 
-# TEST ############################
-
-### 1.2.1) Calculate 3 year rolling sum here -------
-# t_soy_df_split_3yr_area <- 
-#   soy_df_split
-
-##############################################
-
-
 # calculate std. dev as a substitute for trade instability - i.e. lower SD = more stable = lower trade instability
 # OLD WAY 
 # trade_instability <- soy_df_split %>%
@@ -971,38 +962,77 @@ head(df_alltime_mapb)
 # load data
 csv_source_soyarea <- read.csv(paste0(folder_source, "TRASE_spatial-metrics-brazil-soy-soy_area_municipality.csv"))
 
+# clean to match other 'df'
 df_soyarea_p_trase <- csv_source_soyarea %>%   
-  rename(region_t)
+  # rename to match 'soy_df_split'
+  rename(
+    muni_id = region_trase_id,
+    soy_area = soy_area_hectares) %>% 
   # Convert TRASE municipality IDs to numeric IBGE codes
   mutate(
     muni_id = as.numeric(sub("^BR-", "", muni_id))
   ) %>% 
+  # filter to muni's in analysis
   filter(muni_id %in% muni_codes_cerr) %>% 
-  select()
+  select(year, muni_id, soy_area)
 
-# filter to munis in analysis 
+# CHECK if each has municipality has all the years
+df_soyarea_p_trase %>%
+  group_by(muni_id) %>%
+  summarize(
+    n_years = n_distinct(year),
+    expected = max(year) - min(year) + 1,
+    .groups = "drop"
+  ) %>%
+  filter(n_years != expected)
 
-# check for missing data 
+# add missing years so that we can get the 3-year rolling sum for transition values
+# NOTE: we use NA here becuase if there is no year data then IBGE did not have it, doesn't guarantee 0 ha
+df_soyarea_p_trase <- df_soyarea_p_trase %>%
+  group_by(muni_id) %>%
+  complete(year = min(year):max(year),
+           fill = list(soy_area = NA)) %>%
+  ungroup()
 
-# calculate rolling 3-year sum 
+# get the 3 year rolling sum
+df_soyarea_p_trase <- df_soyarea_p_trase %>%
+  arrange(year.by_group = TRUE) %>%
+  group_by(muni_id) %>%
+  # coalesce gets first non-missing value, so, here, it double-checks there are no NA values before summing
+  mutate(
+    soy_area_3yr =
+      coalesce(soy_area, 0) +
+      coalesce(lag(soy_area, 1), 0) +
+      coalesce(lag(soy_area, 2), 0)
+  ) %>%
+  ungroup() 
+
+# check 
+glimpse(df_soyarea_p_trase)
+
+# select only necessary columns for merge 
+df_soyarea_p_trase <- df_soyarea_p_trase %>% 
+  select(year, muni_id, soy_area_3yr)
 
 # merge with df
+df_alltime_mapb_3yr <- left_join(df_alltime_mapb, df_soyarea_p_trase, by = c('year', 'muni_id'))
 
+
+####################################################
 # TO-DO 4.1) import from SIDRA ---
-
-
+####################################################
 
 
 # 5) SAVE --------- 
 # Save to CSV
 write.csv(
-  df_alltime_mapb,
+  df_alltime_mapb_3yr,
   "../Data_Derived/df_did_propalltime_mapb_filtered.csv",
   row.names = FALSE
 )
 
 # Save for future R analyses
 saveRDS(
-  df_alltime_mapb,
+  df_alltime_mapb_3yr,
   "../Data_Derived/df_did_propalltime_mapb_filtered.rds")
 
