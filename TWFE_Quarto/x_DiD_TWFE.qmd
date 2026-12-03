@@ -1,0 +1,457 @@
+---
+title: "Two-Way Fixed Effects Event Study (2 x T) of the 2012 US-Midwest Drought Shock"
+author: "Nick Manning"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+    df-print: paged
+execute:
+  echo: true
+  warning: true
+  message: false
+---
+
+# Overview
+
+This document outlines a simpler version of a difference-in-difference design by using a two-way fixed effects model to estimate the effect of US-Midwest drought of 2012 on land change in the Cerrado of Brazil. In previous scripts, we have split Cerrado municipalities into a treatment and control group based on exporting tendencies. Group E municipalities predominantly and consistently export internationally through the “Big 6” major agricultural corporations (ADM (Archer Daniels Midland), Amaggi, Bunge, Cargill, COFCO, and Louis Dreyfus Company (Soterroni et al., 2019)), while Group A municipalities predominantly and consistently trade domestically. Additionally, we control for other factors contributing to soybean area but would likely not be affected by US-Midwest drought, including pasture area and the number of heads of cattle per municipality.
+
+Because we are focused on the effects from the US-Midwest 2012 shock, we opt for a simpler 2 x T Event Study design with one treatment timing group, simultaneous treatment assignment, and effects across multiple "post" periods (Baker et al., 2026) instead of a dynamic DiD with staggered treatment assignment (Baker et al., 2026; Callaway & Sant'Anna, 2020).
+
+This script:
+
+1\) Estimates dynamic treatment effects using a 2×T event-study design.
+
+2\) Calculates & maps model residuals.
+
+3\) Evaluates & maps spatial autocorrelation using Global and Local Moran's I statistics.
+
+# 0) Setup
+
+## Install & Load Packages
+
+```{r, warning = F, message = F}
+
+# Install missing packages
+required_packages <- c(
+  "dplyr",
+  "geobr",
+  "sf",
+  "ggplot2",
+  "fixest",
+  "spdep"
+)
+
+missing_packages <- required_packages[
+  !required_packages %in% installed.packages()[, "Package"]
+]
+
+if (length(missing_packages) > 0) {
+  install.packages(missing_packages)
+}
+
+
+# Load packages 
+library(dplyr)
+library(geobr)
+library(sf)
+library(ggplot2)
+library(fixest)
+library(spdep)
+```
+
+## Set Paths
+
+NOTE: I didn't specify the 'folder_derived' path so this can run with the data in the same directory as the script.
+
+```{r}
+folder_source <- "../Data_Source/"
+# folder_derived <- "../Data_Derived/" 
+folder_derived <- ""
+
+```
+
+# 0) Load Data
+
+## Analysis Datasets
+
+```{r}
+# Clean Data Frame
+# df_attgt <- read.csv(
+#   file.path(folder_derived, "df_attgt_did.csv")
+# )
+df_attgt <- read.csv("df_attgt_did.csv")
+
+
+# Map of Cerrado Muni's
+# sf_map_alltime_munis <- readRDS(
+#   file.path(folder_derived, "sf_map_alltime_munis.rds")
+# ) 
+sf_map_alltime_munis <- readRDS("sf_map_alltime_munis.rds") %>%
+  rename(muni_id = code_muni)
+
+```
+
+## Shapefiles for Plotting
+
+```{r}
+## Municipality Boundaries
+shp_muni <- read_municipality(
+  year = 2013
+)
+
+## Mato Grosso Boundary
+shp_mt_state <- read_state(
+  code_state = "MT",
+  year = 2013
+)
+
+## Cerrado Boundary
+shp_cerr <- read_biomes(
+  year = 2025
+) %>%
+  filter(name_biome == "Cerrado")
+
+## Cerrado Municipalities
+shp_muni_cerrado <- shp_muni %>%
+  filter(
+    lengths(
+      st_intersects(
+        geometry,
+        shp_cerr
+      )
+    ) > 0
+  )
+
+## MATOPIBA Boundary
+shp_muni_matopiba <- shp_muni_cerrado %>%
+  filter(
+    abbrev_state %in%
+      c("MA", "TO", "PI", "BA")
+  ) %>%
+  summarise() %>%
+  st_boundary() %>%
+  st_concave_hull(ratio = 0.05)
+```
+
+# 1) Main TWFE Event-Study
+
+## 1.1) Prepare Event-Study Data
+
+```{r}
+df_2t <- df_attgt %>%
+  mutate(
+    treated = if_else(
+      group_alltime == "E",
+      1,
+      0
+    ),
+    post = if_else(
+      year >= 2012,
+      1,
+      0
+    ),
+    event_time = year - 2012
+  )
+```
+
+## 1.2) Estimating TWFE Models
+
+The outcome variable is a rolling three-year sum of soybean area.
+
+For example:
+
+-   2012 = 2010 + 2011 + 2012
+-   2013 = 2011 + 2012 + 2013
+-   2014 = 2012 + 2013 + 2014
+
+```{r}
+m_event_cov <- feols(
+  soy_area_3yr ~
+    i(year, treated, ref = 2011) +
+    cattle +
+    ha_pasture |
+    muni_id + year,
+  data = df_2t %>%
+    filter(year >= 2007),
+  cluster = ~muni_id
+)
+
+m_event_cov_1yr <- feols(
+  soy_area ~
+    i(year, treated, ref = 2011) +
+    cattle +
+    ha_pasture |
+    muni_id + year,
+  data = df_2t %>%
+    filter(year >= 2007),
+  cluster = ~muni_id
+)
+```
+
+## 1.3) Model Results
+
+First we show the model results on annual soybean area, then on 3-year cumulative area.
+
+```{r fig.height=5, fig.width=7}
+iplot(m_event_cov_1yr)
+```
+
+```{r}
+etable(m_event_cov_1yr)
+```
+
+```{r fig.height=5, fig.width=7}
+iplot(m_event_cov)
+```
+
+```{r}
+etable(m_event_cov)
+```
+
+# 2) Residual Analysis
+
+## 2.1) Get Residuals
+
+```{r}
+## Create df of residuals  
+df_2t_resid <- df_2t %>%
+  #filter(year >= 2007) %>%
+  mutate(
+    fitted = fitted(m_event_cov),
+    residual = resid(m_event_cov)
+  )
+
+## Mean Residual by Municipality
+df_2t_resid_mean_muni <- df_2t_resid %>%
+  group_by(muni_id) %>%
+  summarize(
+    mean_residual =
+      mean(residual, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+
+## Mean Post-2012 Residual
+df_2t_resid_post <- df_2t_resid %>%
+  filter(year >= 2012) %>%
+  group_by(muni_id) %>%
+  summarize(
+    mean_post_residual =
+      mean(residual, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+## Residuals in 2013
+df_2t_resid_2013 <- df_2t_resid %>%
+  filter(year == 2013) %>%
+  select(
+    muni_id,
+    residual_2013 = residual
+  )
+
+```
+
+## 2.2 Plot & Map Residuals
+
+NOTE: The top borders of the top soybean production regions of Mato Grosso and MATOPIBA are outlined in a darker color to show which municipalities are within these regions.
+
+```{r}
+hist(resid(m_event_cov))
+qqnorm(resid(m_event_cov))
+qqline(resid(m_event_cov))
+
+plot(fitted(m_event_cov), resid(m_event_cov))
+abline(h = 0, col = "red")
+```
+
+```{r}
+## Join Residuals to Municipalities
+map_resid <- sf_map_alltime_munis %>%
+  left_join(
+    df_2t_resid_post,
+    by = "muni_id"
+  ) %>%
+  left_join(
+    df_2t_resid_2013,
+    by = "muni_id"
+  ) %>%
+  na.omit()
+```
+
+```{r fig.height=8, fig.width=8}
+## Residual Map
+ggplot(map_resid) +
+  geom_sf(
+    data = shp_muni_cerrado,
+    fill = NA,
+    color = "grey50",
+    linewidth = 0.1
+  ) +
+    geom_sf(
+    data = shp_mt_state,
+    fill = NA,
+    color = "grey30",
+    linewidth = 0.6
+  ) +
+
+  geom_sf(
+    data = shp_muni_matopiba,
+    fill = NA,
+    color = "grey30",
+    linewidth = 0.6
+  ) +
+  geom_sf(
+    aes(fill = residual_2013),
+    color = NA
+  ) +
+  scale_fill_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    name = "Residual"
+  ) +
+  theme_void()
+```
+
+# 3) Spatial Autocorrelation
+
+## Construct Spatial Weights to prep for Moran's I calculations
+
+NOTE: I used the 5 k-nearest neighbors instead of contiguous neighbors because we filtered out many municipalities. This means the Moran's I calculations will be performed on the 5 municipalities nearest to each focal municipality, regardless of contiguity or immediate adjacency.
+
+```{r}
+coords <- st_coordinates(
+  st_centroid(map_resid)
+)
+
+knn <- knearneigh(
+  coords,
+  k = 5
+)
+
+nb_knn <- knn2nb(knn)
+
+lw_knn <- nb2listw(
+  nb_knn,
+  style = "W"
+)
+```
+
+## 3.1) Global & Permutation Moran's I
+
+```{r}
+# Global Moran's I
+moran.test(
+  map_resid$residual_2013,
+  lw_knn
+)
+```
+
+```{r}
+
+## Permutation Moran's I
+set.seed(20261203)
+
+moran.mc(
+  map_resid$residual_2013,
+  lw_knn,
+  nsim = 999
+)
+```
+
+## 3.2) Local Moran's I (Local Indicators of Spatial Association (LISA))
+
+```{r}
+## Calculate Local Moran's I
+lisa <- localmoran(
+  map_resid$residual_2013,
+  lw_knn
+)
+
+map_resid <- map_resid %>%
+  mutate(
+    lisa_I = lisa[, 1],
+    lisa_p = lisa[, 5]
+  )
+```
+
+```{r fig.height=8, fig.width=8}
+## Map Local Moran's I
+ggplot(map_resid) +
+  geom_sf(
+    data = shp_muni_cerrado,
+    fill = NA,
+    color = "grey50",
+    linewidth = 0.1
+  ) +
+  
+  geom_sf(
+    data = shp_mt_state,
+    fill = NA,
+    color = "grey30",
+    linewidth = 0.6
+  ) +
+
+  geom_sf(
+    data = shp_muni_matopiba,
+    fill = NA,
+    color = "grey30",
+    linewidth = 0.6
+  ) +
+
+  geom_sf(
+    aes(fill = lisa_I),
+    color = NA
+  ) +
+
+  scale_fill_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    name = "Local Moran's I"
+  ) +
+
+  theme_void()
+```
+
+# Conclusions
+
+In this document, we estimated a TWFE event-study testing the impact of the 2012 US-Midwest drought on Cerrado municipalities involved in the international soybean trade through major trading companies.
+
+We found that annual soybean area was not significantly different between the two municipality groups, but we estimated a significant difference (p\<0.05) in the 3-year cumulative soybean area, with an additional 7,721 ha of soybean area in the municipalities with high involvement in international trade in 2013 (2011, 2012, 2013). The 3-year cumulative soybean area was not significant for 2014 (2012, 2013, 2014), potentially signalling a short-run response to US-Midwest drought which ended in 2014 but was present in the year of the shock and the year after.
+
+We also calculated the spatial autocorrelation in the residuals and found weak (0.08) but significant (p\<0.05) positive spatial autocorrelation, which suggests other minor spatial processes are not fully captured by the model. However, the municipalities with the highest Local Moran's I scores and more residual spatial autocorrelation are outside of the main soybean production regions of MATOPIBA and Mato Grosso, implying a better fit within these main regions. Moreover, larger positive residuals were found within these regions, meaning our model could be underestimating cropland expansion across MATOPIBA and Mato Grosso.
+
+# Next Steps
+
+-   Additional data cleaning
+
+    <div>
+
+    -   Normalize variables
+
+    -   Weight estimates by area of muncipality?
+
+    -   Log-transform soy area?
+
+    </div>
+
+-   Add additional analyses for 2xT designs outlined in Baker et al., 2026
+
+# References
+
+-   Soterroni, A. C., Ramos, F. M., Mosnier, A., Fargione, J., Andrade, P. R., Baumgarten, L., Pirker, J., Obersteiner, M., Kraxner, F., Câmara, G., Carvalho, A. X. Y., & Polasky, S. (2019). Expanding the Soy Moratorium to Brazil’s Cerrado. Science Advances, 5(7), eaav7336. https://doi.org/10.1126/sciadv.aav7336
+
+-   Baker, A., Callaway, B., Cunningham, S., Goodman-Bacon, A., & Sant’Anna, P. H. C. (2026). Difference-in-Differences Designs: A Practitioner’s Guide. Journal of Economic Literature, 64(2), 498–557. https://doi.org/10.1257/jel.20251650
+
+-   Callaway, B., & Sant’Anna, P. H. C. (2021). Difference-in-Differences with multiple time periods. Journal of Econometrics, Themed Issue: Treatment Effect 1, 225(2), 200–230. https://doi.org/10.1016/j.jeconom.2020.12.001
+
+-   Moran, P. A. P. (1950). Notes on Continuous Stochastic Phenomena. Biometrika, 37(1/2), 17. https://doi.org/10.2307/2332142
+
+-   Anselin, L. (1995). Local Indicators of Spatial Association—LISA. Geographical Analysis, 27(2), 93–115. https://doi.org/10.1111/j.1538-4632.1995.tb00338.x
