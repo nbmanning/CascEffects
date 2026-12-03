@@ -1,7 +1,7 @@
 # Name: x_DiD_Analysis
 # Purpose: Script to actually do the DiD based on the cleaned data from the previous script ().
 # Created On: 9/3/26
-# Last Edited: 9/3/26
+# Last Edited: 11/13/26
 # Author: Nick Manning
 
 # # # # # # # # # # # # # # # # # # # # # # # # 
@@ -29,8 +29,11 @@ v_endyr <- 2017
 
 ### Load Source CSV from previous script ###
 
-df_did_source <- readRDS("../Data_Derived/df_did_propalltime_mapb_filtered.rds")
+#df_did_source <- readRDS("../Data_Derived/df_did_propalltime_mapb_filtered.rds")
+df_did_source <- readRDS("../Data_Derived/df_alltime_mapb_3yr_cattle_emp_pasture_slope.rds")
 names(df_did_source)
+
+
 
 # Notes:
 ## The logic here is:
@@ -40,8 +43,9 @@ names(df_did_source)
 ### Post-Treatment is 2013-2017 average
 
 ### model information ###
-var_DiD <- "ha_3yr_trans_mapb" 
+var_DiD <- "soy_area_3yr" 
 
+# CHANGE HERE ##########
 desc_DiD <- 
 "Filters: \n
 BOTH Groups A & E: 
@@ -51,21 +55,24 @@ Intl Trade <0.2 (A) >0.8 (E) \n
 
 ONLY Group E: 
 Mean Intl Trade >1Q; 
-Pre-Shock Big 6 Trade >0.5"
+Pre-Shock Big 6 Trade >0.8"
 
 
 
 ## 0.2) Initial Formatting ----
 # Get groups in DiD format
 df_did <- df_did_source %>%
-  filter(group_alltime %in% c("A", "E")) %>%   # ignore NAs
+  filter(year >= v_startyr,
+         year <= v_endyr) %>%
   mutate(
+    year = as.numeric(year),
     period = case_when(
       year >= v_startyr & year <= 2011 ~ "pre_2012",
       year == 2012 ~ "2012",
       year >= 2013 & year <= v_endyr ~ "post_2012"
     )
-  )  #%>% filter(period != "2012") 
+  )
+  #%>% filter(period != "2012") 
 
 # get count of each group (pre-2012, 2012, 2012)  
 (summary_count_did <- df_did %>%
@@ -593,6 +600,65 @@ modelsummary(
   stars = c('*' = .1, '**' = .05, '***' = .01),
   notes = paste0("Dependent Var. = ", var_DiD))
 
+## TO-DO 2.3) DiD Covariates Fixed Effects ------------
+
+### 2.3.1) Cov: Pasture + Cattle ---------
+# linear model with interaction term
+m_did2_2PC_lmNoClust <- lm(
+  as.formula(paste0(
+    
+    var_DiD, " ~ treat:post + treat + post + cattle + ha_pasture"  
+    
+  )),
+  data = did2_area_allmuni)
+
+# model with SE clustered on municipality
+m_did2_2PC_ClustMuni <- feols(
+  as.formula(paste0(
+    
+    var_DiD, " ~ treat:post + treat + post + cattle + ha_pasture"  
+    
+  )),
+  data = did2_area_allmuni,
+  vcov = ~ muni_id)
+
+# summary
+modelsummary(
+  list(
+    "Linear FE Model" = m_did2_2PC_lmNoClust,
+    "FE with SE clustered on Muni" = m_did2_2PC_ClustMuni),
+  stars = c('*' = .1, '**' = .05, '***' = .01),
+  notes = paste0("Dependent Var. = ", var_DiD))
+
+
+### 2.3.2) Cov: Pasture + Cattle + Employment ------
+# linear model with interaction term
+m_did2_2PCE_lmNoClust <- lm(
+  as.formula(paste0(
+    
+    var_DiD, " ~ treat:post + treat + post + cattle + ha_pasture"  
+    
+  )),
+  data = na.omit(did2_area_allmuni))
+
+# model with SE clustered on municipality
+m_did2_2PCE_ClustMuni <- feols(
+  as.formula(paste0(
+    
+    var_DiD, " ~ treat:post + treat + post + cattle + ha_pasture + employment"  
+    
+  )),
+  data = na.omit(did2_area_allmuni),
+  vcov = ~ muni_id)
+
+# summary
+modelsummary(
+  list(
+    "Linear FE Model" = m_did2_2PCE_lmNoClust,
+    "FE with SE clustered on Muni" = m_did2_2PCE_ClustMuni),
+  stars = c('*' = .1, '**' = .05, '***' = .01),
+  notes = paste0("Dependent Var. = ", var_DiD))
+
 
 # 3) Dynamic DiD ------
 
@@ -716,13 +782,34 @@ m_attgt <- att_gt(
   #gname = "groupname_alltime",
   idname = "muni_id",
   tname = "year",
-  xformla = ~1, # no covariates
+  xformla = ~1,
+  data = df_attgt
+)
+
+# estimate group-time average treatment effects with covariates
+m_attgt_x <- att_gt(
+  #yname = "soy_area",
+  yname = var_DiD,
+  gname = "first.treat",
+  #gname = "group_alltime",
+  #gname = "groupname_alltime",
+  idname = "muni_id",
+  tname = "year",
+  xformla = ~ ha_pasture + cattle, #+ median_slope + employment, # covariates
   data = df_attgt
 )
 
 
+#####################
 # get summary
 paste0(summary(m_attgt), "var_DiD = ", var_DiD)
+paste0(summary(m_attgt_x), "var_DiD = ", var_DiD)
+
+### SAVE df ----
+write.csv(df_attgt,
+          "../Data_Derived/df_attgt_did.csv",
+          row.names = F
+          )
 
 ## 3.2.1) Dynamic -----
 ## aggregate the group-time average treatment effects (this makes the most sense for my case!)
@@ -740,6 +827,48 @@ annotate_figure(p_m_attgt_dyn,
 m_att_gt_group_effects <- aggte(m_attgt, type = "group")
 paste0(summary(m_att_gt_group_effects), "var_DiD = ", var_DiD)
 
+## 3.2.2) Dynamic DiD w Covariates ----------
+# mw.attgt.X <- att_gt(yname = "lemp",
+#                      gname = "first.treat",
+#                      idname = "countyreal",
+#                      tname = "year",
+#                      xformla = ~lpop,
+#                      data = mpdta
+# )
+# list covariates 
+cov1 <- "ha_pasture"
+cov2 <- "cattle"
+
+# estimate group-time average treatment effects without covariates
+df_attgt_nona <- na.omit(df_attgt)
+
+m_attgt_x <- att_gt(
+  #yname = "soy_area",
+  yname = var_DiD,
+  gname = "first.treat",
+  idname = "muni_id",
+  tname = "year",
+  xformla = ~ ha_pasture + cattle, #+ slope #+ businesses, # no covariates
+  data = df_attgt
+)
+
+m_attgt_dyn_x <- aggte(m_attgt_x, type = "dynamic")
+paste0(summary(m_attgt_dyn_x), "var_DiD = ", var_DiD)
+
+# Generate the did plot
+p_m_attgt_dyn_x <- ggdid(m_attgt_dyn_x)
+
+# Add descriptive titles regarding variable and filters 
+annotate_figure(p_m_attgt_dyn_x, 
+                top = text_grob(paste0("Dynamic DiD for ", var_DiD, " w Covariates:",
+                                       "\nPasture Area + Heads of Cattle"), 
+                                color = "black", face = "bold", size = 14)#,
+                #bottom = text_grob(paste0(desc_DiD), color = "grey25", size = 10, hjust = 0, x = 0)
+                )
+
+m_att_gt_group_effects <- aggte(m_attgt, type = "group")
+paste0(summary(m_att_gt_group_effects), "var_DiD = ", var_DiD)
+
 ######################################################################
 # END ################################################################
 ######################################################################
@@ -748,6 +877,36 @@ paste0(summary(m_att_gt_group_effects), "var_DiD = ", var_DiD)
 
 
 # # XX) Other Tests --------
+
+# 12/2/26 FE model ---------
+
+df_t_attgt <- df_attgt %>%
+  mutate(
+    treated = if_else(group_alltime == "E", 1, 0),
+    post = if_else(year >= 2012, 1, 0),
+    event_time = year - 2012
+  )
+
+t_event_nocov <- feols(
+  soy_area_3yr ~ i(year, treated, ref = 2011) + 
+    cattle +
+    ha_pasture |
+    muni_id + year,
+  data = df_t_attgt %>% filter(year > 2007),
+  cluster = ~muni_id
+)
+
+iplot(t_event_nocov)
+
+## 12/2/26 Residuals ------
+df_resid_post <- df_resid %>%
+  filter(year >= 2012) %>%
+  group_by(muni_id) %>%
+  summarize(
+    mean_post_residual = mean(residual, na.rm = TRUE),
+    .groups = "drop"
+  )
+
 # ## TWFE with annual data -----
 # # NOTE: not using mean-mean here, just mean (i.e. annual data at the muni-year level)
 # area_mean_yr <- df_did_area_mean_yr %>% 
