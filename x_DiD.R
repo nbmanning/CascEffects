@@ -61,6 +61,23 @@ ONLY Group E:
 Mean Intl Trade >1Q; 
 Pre-Shock Big 6 Trade >0.8"
 
+# Description:
+## Analysis Goal:   
+### Soy Area 3-Year Rolling Sum
+
+## Missing Data Filter:
+### 3 out of the 5 analysis years need data 
+
+## SD filter:
+### Standard Deviation (SD) of the Intl Trade Proportions (IT) needs to be Less than (L) 0.20 (i.e. consistently trading international)
+
+## AE Proportion Filter:
+### Intl. Trade Proportion needs to be greater than (G) 0.80 for E and <0.20 (L) for A (i.e. predominantly trading international)
+
+## Big 6 Filter:
+### Greater than 80% of pre-shock export volume is coming from Big 6 companies
+desc_DiD_abbv <- "SA3R_35_SDITL20_ITPG80L20_BIG6G80"
+
 
 # 1) Load TRASE & Clean --------------------
 
@@ -758,26 +775,27 @@ ggplot() +
   
   labs(
     fill = "Group",
-    title = paste0("Group E (<20% Domestic) and Group A (>80% Domestic)",
-                   "\n",
-                   "Cerrado Municipalities",
-                   " (", min(soy_df_split$year), 
-                   "-",
-                   max(soy_df_split$year), ")",
-                   
-                   "\n",
-                   "Trade Instability <", v_trade_inst_q1,
-                   "\n",
-                   "Mean 2007-2011 Intl. Trade >", 
-                   round(x_intl_volume_threshold, 0),
-                   " (Group E)",
-                   
-                   "\n",
-                   "Three Valid Years from Pre (2007-2011) and Post (2013-2017) Periods",
-                   
-                   "\n",
-                   ">50% Trade from 'Big 6' Exporters during Pre Period"
-                   ),
+    title = "Municipalities in Exporting (E) and Domestic (A) Groups",
+    # title = paste0("Group E (<20% Domestic) and Group A (>80% Domestic)",
+    #                "\n",
+    #                "Cerrado Municipalities",
+    #                " (", min(soy_df_split$year), 
+    #                "-",
+    #                max(soy_df_split$year), ")",
+    #                
+    #                "\n",
+    #                "Trade Instability < 1Q (", v_trade_inst_q1, ")",
+    #                "\n",
+    #                "Mean 2007-2011 Intl. Trade > 1Q (", 
+    #                round(x_intl_volume_threshold, 0),
+    #                "), (Group E)",
+    #                
+    #                "\n",
+    #                "Three Valid Years from Pre (2007-2011) and Post (2013-2017) Periods",
+    #                
+    #                "\n",
+    #                ">80% Trade from 'Big 6' Exporters during Pre Period"
+    #                ),
     
     subtitle = paste0(
       "Municipality Counts: Group E = ", scales::comma(n_E),
@@ -798,6 +816,10 @@ df_alltime <- soy_df_split %>%
     group_alltime %in% c("A", "E")
   )
 
+ls_munis_AE <- df_alltime %>% 
+  select(muni_id, group_alltime) %>% 
+  unique()
+
 ## 2.3.3) SAVE --------- 
 # Save to CSV
 write.csv(
@@ -811,6 +833,23 @@ saveRDS(
   df_alltime,
   "../Data_Derived/df_did_propalltime_filtered.rds"
 )
+
+# Save list of Municipalities with current A/E requirements filters 
+write.csv(ls_munis_AE,
+  paste0("../Data_Derived/ls_munis_AE_withAE_", desc_DiD_abbv, ".csv"),
+  row.names = FALSE
+)
+
+# save only list of muni codes 
+ls_munis_AE_onlycode <- ls_munis_AE %>% select(muni_id)
+
+ls_ls_munis_AE_onlycode <- ls_munis_AE_onlycode$muni_id
+
+write.csv(ls_munis_AE_onlycode,
+          paste0("../Data_Derived/ls_munis_AE_", desc_DiD_abbv, ".csv"),
+          row.names = FALSE
+)
+
 
 # 3) Add MapBiomas Land Conversion Values to this ----------
 ## NOTE: maybe use Conversion intervals >1?
@@ -851,9 +890,17 @@ df_rvc <- df %>%
   filter(to_level_4 != from_level_4) %>% 
   filter(from_level_3 %in% rvc_from_lvl3)
 
-## 3.3) Filter this down to relevant biomes/muni's -------
+
+### SAVE all Cerrado Muni codes separately -------
 muni_codes_cerr <- shp_muni_cerrado$code_muni
 
+# Save list of all Cerrado muni codes
+write.csv(muni_codes_cerr,
+          paste0(folder_derived, 
+          "ls_muni_codes_cerr_all.csv"),
+          row.names = FALSE)
+
+## 3.3) Filter this down to relevant biomes/muni's -------
 
 # filter to only municipalities in Cerrado
 df_rvc <- df_rvc %>%
@@ -1016,11 +1063,6 @@ df_soyarea_p_trase <- df_soyarea_p_trase %>%
 
 # merge with df
 df_alltime_mapb_3yr <- left_join(df_alltime_mapb, df_soyarea_p_trase, by = c('year', 'muni_id'))
-
-
-####################################################
-# TO-DO 4.1) import from SIDRA ---
-####################################################
 
 
 # 5) SAVE --------- 
