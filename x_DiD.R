@@ -717,6 +717,7 @@ sf_map_alltime_munis <- shp_muni_cerrado %>%
     by = "code_muni"
   )
 
+
 ## 2.3) Plot Maps-------
 # color_A <- "brown"
 # color_E <- "gold"
@@ -848,6 +849,12 @@ ls_ls_munis_AE_onlycode <- ls_munis_AE_onlycode$muni_id
 write.csv(ls_munis_AE_onlycode,
           paste0("../Data_Derived/ls_munis_AE_", desc_DiD_abbv, ".csv"),
           row.names = FALSE
+)
+
+# save SF of Cerrado Muni's
+saveRDS(
+  sf_map_alltime_munis,
+  "../Data_Derived/sf_map_alltime_munis.rds"
 )
 
 
