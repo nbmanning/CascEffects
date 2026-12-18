@@ -1,4 +1,4 @@
-This is the R project folder for the project entitled, "Telecoupled Cascading Effects of a Regional Disaster on International Land Use and Biodiversity", by Nicholas Manning, Mateus Batistella, Ramon F.B. da Silva, Kenneth A. Frank, Geraldo B. Martha Jr., David L. Ortega, Michele Remer, Joris Van Zeghbroeck, Andrés Viña, & Jianguo Liu. For further information, please see the corresponding research (submitted to Nature Sustainability 12/23/25).
+This is the R project folder for the project entitled, "Telecoupled Cascading Effects of a Regional Shock on International Land Use and Biodiversity", by Manning et al. For further information, please see the corresponding research (submitted to PNAS in December 2026).
 
 ##########################################################################
 Please structure your folders in the following format to run the code:
