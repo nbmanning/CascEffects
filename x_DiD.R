@@ -702,6 +702,17 @@ shp_cerr <- read_biomes(
 shp_muni_cerrado <- shp_muni %>%
   filter(lengths(st_intersects(geometry, shp_cerr)) > 0)
 
+## MATOPIBA Boundary
+shp_muni_matopiba <- shp_muni_cerrado %>%
+  filter(
+    abbrev_state %in%
+      c("MA", "TO", "PI", "BA")
+  ) %>%
+  summarise() %>%
+  st_boundary() %>%
+  st_concave_hull(ratio = 0.05)
+
+
 ## 2.1) Clean & Join ------
 # get df of alltime
 df_map_alltime <- soy_df_split %>%
@@ -764,7 +775,13 @@ ggplot() +
   geom_sf(
     data = shp_mt_state,
     fill = NA,
-    color = "black",
+    color = "grey20",
+    linewidth = 0.6
+  ) +
+  geom_sf(
+    data = shp_muni_matopiba,
+    fill = NA,
+    color = "grey20",
     linewidth = 0.6
   ) +
   
@@ -1057,7 +1074,10 @@ df_soyarea_p_trase <- df_soyarea_p_trase %>%
     soy_area_3yr =
       coalesce(soy_area, 0) +
       coalesce(lag(soy_area, 1), 0) +
-      coalesce(lag(soy_area, 2), 0)
+      coalesce(lag(soy_area, 2), 0),
+    soy_area_2yr =
+      coalesce(soy_area, 0) +
+      coalesce(lag(soy_area, 1), 0) 
   ) %>%
   ungroup() 
 
@@ -1066,7 +1086,7 @@ glimpse(df_soyarea_p_trase)
 
 # select only necessary columns for merge 
 df_soyarea_p_trase <- df_soyarea_p_trase %>% 
-  select(year, muni_id, soy_area_3yr)
+  select(year, muni_id, soy_area_3yr, soy_area_2yr)
 
 # merge with df
 df_alltime_mapb_3yr <- left_join(df_alltime_mapb, df_soyarea_p_trase, by = c('year', 'muni_id'))
