@@ -737,132 +737,8 @@ write.csv(ls_munis_AE_onlycode,
 )
 
 
-# 3) Add MapBiomas Land Conversion Values to this ----------
-# ## NOTE: maybe use Conversion intervals >1?
-# 
-# ## GOAL: get to 'df_cerr' by:
-# # 1) loading & filtering to specific above geocodes and 
-# # 2) filtering to from/to levels with soybeans and RVCs
-# 
-# ### aka the land change values from relevant vegetation classes (RVCs) to soybean per year per municipality. 
-# ### need this to be able to filter by municipality categories A and E
-# 
-# ## 3.1) Load in MapBiomas Transition ------
-# 
-# # NOTE: this is from 'MSU\TC_SIMPLEG_USBR_Zenodo_v1.1\TC_SIMPLEG_USBR_Zenodo\Data_Derived'
-# # Generated using 'C:\Users\Nick Manning\OneDrive - Michigan State University\Desktop\'MSU\TC_SIMPLEG_USBR_Zenodo_v1.1\TC_SIMPLEG_USBR_Zenodo\Code\3c_MapBiomas.R'
-# load(file = paste0(folder_derived, "mapb_col8_clean_long.Rdata"))
-# df_mapb_der <- df
-# 
-# # NOTE: THIS INCLUDES ALL 
-# 
-# ## 3.2) Filter this down to relevant from/to classes ------
-# # set relevant vegetation class (RVCs) categories
-# rvc_from_lvl3 <- c("Forest Formation", "Savanna Formation", "Wetland",
-#                    "Grassland", "Pasture", "Forest Plantation",
-#                    "Mosaic of Agriculture and Pasture",
-#                    "Magrove", "Flooded Forest",
-#                    "Shrub Restinga", "Other Non Forest Natural Formation", "Wooded Restinga",
-#                    "Perennial Crops")
-# # even fewer RVCs
-# classes_few <- c(
-#   #"Temporary Crops", 
-#   "Forest Formation", "Mosaic of Agriculture and Pasture",
-#   "Pasture", "Savanna Formation", "Grassland")
-# 
-# # filter Mapbiomas data to only focus on transitions to "Soybeans" & From-To's that do not stay the same
-# df_rvc <- df %>%
-#   filter(to_level_4 == "Soy Beans") %>%
-#   filter(to_level_4 != from_level_4) %>% 
-#   filter(from_level_3 %in% rvc_from_lvl3)
-# 
-# 
-# 
-# 
-# ## 3.3) Filter this down to relevant biomes/muni's -------
-# 
-# # filter to only municipalities in Cerrado
-# df_rvc <- df_rvc %>%
-#   filter(geocode %in% muni_codes_cerr) %>%
-#   filter(biome == "Cerrado") %>%
-#   rename(muni_id = geocode)
-# 
-# # group_by 
-# df_rvc_agg <- df_rvc %>%
-#   aggregate(ha ~ year + muni_id, sum) %>%
-#   mutate(
-#     biome = "CERRADO",
-#     from_level_3 = "Sum of RVCs",
-#     to_level_4 = "Soy Beans",
-#     year = as.numeric(year),
-#     years = paste0(year-1,"-",year)
-#   )
-# 
-# ## 3.4) Get 3-Year Rolling Sum Land Conversion ----------
-# # CHECK if each has municipality has all the years
-# df_rvc_agg %>%
-#   group_by(
-#     muni_id, biome,
-#     from_level_3, to_level_4
-#   ) %>%
-#   summarize(
-#     n_years = n_distinct(year),
-#     expected = max(year) - min(year) + 1,
-#     .groups = "drop"
-#   ) %>%
-#   filter(n_years != expected)
-# 
-# # add missing years so that we can get the 3-year rolling sum for transition values
-# # NOTE: we use 0 ha instead of NA here because with MapBiomas algorithm we expect there to be data present for each year. If not, then 0, not NA.
-# # NOTE (cont.): Plus, 0's in missing years won't really mess with rolling sums
-# df_rvc_agg_full <- df_rvc_agg %>%
-#   group_by(
-#     muni_id, biome,
-#     from_level_3, to_level_4
-#   ) %>%
-#   complete(year = min(year):max(year),
-#            fill = list(ha = 0)) %>%
-#   ungroup()
-# 
-# # get the 3 year rolling sum
-# df_3yr <- df_rvc_agg_full %>%
-#   arrange(year.by_group = TRUE) %>%
-#   group_by(
-#     muni_id, biome,
-#     from_level_3, to_level_4
-#   ) %>%
-#   # coalesce gets first non-missing value, so, here, it double-checks there are no NA values before summing
-#   mutate(
-#     ha_3yr =
-#       coalesce(ha, 0) +
-#       coalesce(lag(ha, 1), 0) +
-#       coalesce(lag(ha, 2), 0)
-#   ) %>%
-#   ungroup()
-# 
-# # double-check manually 
-# # df_3yr %>%
-# #   filter(
-# #     muni_id == 5200050,
-# #   ) %>%
-# #   select(year, ha, ha_3yr)
-#  
-# # select only those columns necessary for joining
-# df_3yr <- df_3yr %>% select(year, muni_id, ha_3yr)
-# 
-# # select down to only two columns: 'muni_id' & 'ha' to make joining seamless
-# df_mapb <- df_rvc_agg_full %>% 
-#   left_join(df_3yr, by = c('year', 'muni_id')) %>% 
-#   filter(year >= v_startyr & year <= v_endyr) %>% 
-#   select('year', 'muni_id', 'ha', 'ha_3yr') %>% 
-#   rename(
-#     ha_trans_mapb = ha,
-#     ha_3yr_trans_mapb = ha_3yr
-#   )
-
-
-# 3) MapBiomas Land Transition Data -------
-# Merge df from DiD with df of RVCs to filter land change per category pre-post  ------
+# 3) Append MapBiomas Land Transition Data -------
+# Merge df from DiD with df of RVCs to filter land change per category pre-post 
 #df_mapb <- read.csv() or readRDS()
 df_mapb <- readRDS("../Data_Derived/df_mapb8_trans_2yr3yr.rds")
 
@@ -886,7 +762,7 @@ glimpse(df_alltime_mapb)
 # head(df_alltime_mapb)
 
 # XX) PICK UP HERE AFTER MOVING PLOTTING CODE --------
-#4) Soy Area Harvested ------
+#4) Append Soy Area Harvested ------
 ## 4.0) Import & clean from TRASE as a proxy (they only use area planted, not harvested) ----
 
 # load data
@@ -951,7 +827,7 @@ df_soyarea_p_trase <- df_soyarea_p_trase %>%
 df_alltime_mapb_3yr <- left_join(df_alltime_mapb, df_soyarea_p_trase, by = c('year', 'muni_id'))
 
 
-# 5) Cattle Density ----
+# 5) Append Cattle Density ----
 ## From other scripts #######
 
 # get list of municipalities we count as Cerrado
