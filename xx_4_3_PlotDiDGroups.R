@@ -13,6 +13,8 @@ rm(list = ls())
 library(ggplot2)
 library(dplyr)
 library(sf)
+library(scales)
+library(patchwork)
 
 # 1) Map ----------
 
@@ -24,12 +26,12 @@ load("../Data_Derived/land_trans_shp.RData")
 shp_muni_matopiba <- readRDS("../Data_Derived/shp_muni_matopiba.rds")
 
 ## Load df of groups 
-soy_df_split <- readRDS("../Data_Derived/df_did_AE_35PP_SDITL20_ITPG80L20_BIG6G80.rds") 
+df_did_data <- readRDS("../Data_Derived/df_did_appendeddata.rds") 
 
 
 ## 1.1) Clean & Join ------
 # get df of alltime
-df_map_alltime <- soy_df_split %>%
+df_map_did_data <- df_did_data %>%
   filter(
     group_alltime %in% c("A", "E")
   ) %>%
@@ -38,7 +40,7 @@ df_map_alltime <- soy_df_split %>%
 
 sf_map_alltime_munis <- shp_muni_cerrado_wholemuni %>%
   left_join(
-    df_map_alltime,
+    df_map_did_data,
     by = "code_muni"
   )
 
@@ -106,37 +108,38 @@ p_map <- ggplot() +
   theme_void()
 
 ### 1.2.2) Get Counts --------
-# get counts 
-sf_map_alltime_munis %>% count(group_alltime)
+# get counts - SLOW
+# sf_map_alltime_munis %>% count(group_alltime)
 
 # rename alltime & 1-year for DiD
-df_alltime <- soy_df_split %>% 
+df_did_data <- df_did_data %>% 
   filter(
     group_alltime %in% c("A", "E")
   )
 
-ls_munis_AE <- df_alltime %>% 
+ls_munis_AE <- df_did_data %>% 
   select(muni_id, group_alltime) %>% 
   unique()
 
 # 2) Line Plot -------
-## Optional 1.3) 2 Panel (Hard-Coded for 2-year) ---------
+# NOTE: Hard-Coded for 2-year
+
 # Calculate summary statistics for each group and year
-df_summary <- df_alltime %>%
+df_summary <- df_did_data %>%
   group_by(year, group_alltime) %>%
   summarise(
-    mean_soy = mean(soy_area_2yr, na.rm = TRUE),
+    mean_soy = mean(soy_area_2yr_sum, na.rm = TRUE),
     #q25 = quantile(soy_area_2yr, 0.25, na.rm = TRUE),
     #q75 = quantile(soy_area_2yr, 0.75, na.rm = TRUE),
     .groups = "drop"
   )
 
 # Group colors
-group_colors <- c("A" = "#E69F00", "E" = "#A52A2A")
+group_colors <- c("A" = "goldenrod", "E" = "firebrick4")
 
 
-### Optional 1.3.1) Panel 1: Mean soybean area over time -----
-p_mean <- ggplot(
+# Plot
+(p_mean <- ggplot(
   df_summary,
   aes(x = year, y = mean_soy, color = group_alltime)
 ) +
@@ -147,7 +150,7 @@ p_mean <- ggplot(
     linetype = "dashed"
   ) +
   scale_color_manual(
-    values = group_colors,
+    values = colors_groups,
     breaks = c("E", "A")) +
   scale_x_continuous(breaks = 2007:2017) +
   scale_y_continuous(labels = label_comma()) +
@@ -157,13 +160,14 @@ p_mean <- ggplot(
     color = "Group"
   ) +
   theme_classic(base_size = 12)
+)
 
 # 3) Violin Plot -------
-p_dist <- ggplot(
-  df_did,
+(p_dist <- ggplot(
+  df_did_data,
   aes(
     x = factor(year),
-    y = soy_area_2yr,
+    y = soy_area_2yr_sum,
     fill = group_alltime
   )
 ) +
@@ -173,7 +177,7 @@ p_dist <- ggplot(
     alpha = 0.5
   ) +
   scale_fill_manual(
-    values = group_colors,
+    values = colors_groups,
     breaks = c("E", "A")) +
   #scale_y_continuous(labels = label_comma()) +
   scale_y_log10(labels = scales::comma)+
@@ -182,13 +186,26 @@ p_dist <- ggplot(
     y = "2-Year Soybean Area (ha)",
     fill = "Group"
   ) +
-  theme_classic(base_size = 12)
+  theme_classic(base_size = 12))
 
-# 4) Combine & Save 
-(p_figure1_optional <- p_mean / p_dist +
+# 4) Combine & Save -----
+# Combine plots using patchwork 
+(p_fig <- 
+    (p_map | (p_mean / p_dist)) +
     plot_layout(
-      heights = c(1, 1),
+      widths = c(1.2, 1),
       guides = "collect"
     ) &
     theme(legend.position = "bottom")
+)
+
+# Save 
+ggsave(
+  filename = "../Figures/_Figure4.png",
+  plot = p_fig,
+  width = 12,
+  height = 7,
+  units = "in",
+  dpi = 600,
+  bg = "white"
 )
