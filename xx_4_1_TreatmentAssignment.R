@@ -597,7 +597,7 @@ df_soyarea_p_trase <- csv_source_soyarea %>%
     muni_id = as.numeric(sub("^BR-", "", muni_id))
   ) %>% 
   # filter to muni's in analysis
-  filter(muni_id %in% muni_codes_cerr) %>% 
+  #filter(muni_id %in% muni_codes_cerr) %>% 
   select(year, muni_id, soy_area)
 
 # CHECK if each has municipality has all the years
@@ -639,11 +639,11 @@ glimpse(df_soyarea_p_trase)
 
 # select only necessary columns for merge 
 df_soyarea_p_trase <- df_soyarea_p_trase %>% 
-  select(year, muni_id, soy_area_3yr, soy_area_2yr)
+  select(year, muni_id, soy_area_3yr, soy_area_2yr, soy_area)
 
 # merge with df
-df_alltime_mapb_3yr <- left_join(df_alltime_mapb, df_soyarea_p_trase, by = c('year', 'muni_id'))
-
+df_alltime_3yr <- left_join(df_alltime, df_soyarea_p_trase, by = c('year', 'muni_id'))
+t <- df_alltime_3yr %>% select(muni_id, year, destination, soy_area.x, soy_area.y, group_alltime)
 
 # 5) Append Cattle Density ----
 ## From other scripts #######
