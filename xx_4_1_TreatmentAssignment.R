@@ -39,12 +39,12 @@ v_endyr <- 2017
 
 # variables to sum across
 vars_sum <- c(
-  "def_exp",
-  "em_net_def_exp",
-  "em_gross_def_exp",
+  #"def_exp",
+  #"em_net_def_exp",
+  #"em_gross_def_exp",
   "trade_volume",
-  "trade_value",
-  "soy_area"
+  "trade_value"#,
+  #"soy_area"
 )
 
 # Description of filters # # # # #
@@ -114,27 +114,27 @@ soy_df <- soy_df %>%
     # geographic info
     state_of_production, municipality_of_production, municipality_of_production_trase_id, country_of_first_import, 
     # main variables of interest
-    trade_volume, soy_area,
+    trade_volume, #soy_area,
     # other variables      
-    trade_value, soy_deforestation_exposure, net_emissions_from_soy_deforestation_exposure, gross_emissions_from_soy_deforestation_exposure 
+    trade_value#, soy_deforestation_exposure, net_emissions_from_soy_deforestation_exposure, gross_emissions_from_soy_deforestation_exposure 
   ) %>% 
   
   rename(
     state = state_of_production,
     importer = country_of_first_import,
     muni = municipality_of_production,
-    muni_id = municipality_of_production_trase_id,
-    def_exp = soy_deforestation_exposure,
-    em_net_def_exp = net_emissions_from_soy_deforestation_exposure,
-    em_gross_def_exp = gross_emissions_from_soy_deforestation_exposure
+    muni_id = municipality_of_production_trase_id#,
+    #def_exp = soy_deforestation_exposure,
+    #em_net_def_exp = net_emissions_from_soy_deforestation_exposure,
+    #em_gross_def_exp = gross_emissions_from_soy_deforestation_exposure
   ) %>% 
   
   # Convert TRASE municipality IDs to numeric IBGE codes
   mutate(
     muni_id = as.numeric(sub("^BR-", "", muni_id))
   ) %>%
-  
-  # Keep only Cerrado municipalities within study years
+
+  #Keep only Cerrado municipalities within study years
   filter(
     muni != "UNKNOWN",
     biome == "CERRADO",
@@ -209,12 +209,12 @@ brazil_rows <- soy_df %>%
   ungroup() %>%
   mutate(
     importer = "BRAZIL",
-    def_exp = 0,
-    em_net_def_exp = 0,
-    em_gross_def_exp = 0,
+    #def_exp = 0,
+    #em_net_def_exp = 0,
+    #em_gross_def_exp = 0,
     trade_volume = 0,
     trade_value = 0,
-    soy_area = 0
+    #soy_area = 0
   )
 
 # Append new rows
@@ -264,12 +264,12 @@ intl_rows <- soy_df_split %>%
   ungroup() %>%
   mutate(
     destination = "INTERNATIONAL",
-    def_exp = 0,
-    em_net_def_exp = 0,
-    em_gross_def_exp = 0,
+    #def_exp = 0,
+    #em_net_def_exp = 0,
+    #em_gross_def_exp = 0,
     trade_volume = 0,
     trade_value = 0,
-    soy_area = 0
+    #soy_area = 0
   )
 
 # make sure each municipality gets the sum of DOMESTIC + INTERNATIONAL (only for those that already have an INTL row)
@@ -306,12 +306,12 @@ soy_df_split <- soy_df_split %>%
   complete(
     year = v_startyr:v_endyr,
     fill = list(
-      def_exp = NA_real_,
-      em_net_def_exp = NA_real_,
-      em_gross_def_exp = NA_real_,
+      #def_exp = NA_real_,
+      #em_net_def_exp = NA_real_,
+      #em_gross_def_exp = NA_real_,
       trade_volume = NA_real_,
-      trade_value = NA_real_,
-      soy_area = NA_real_
+      trade_value = NA_real_#,
+      #soy_area = NA_real_
     )
   ) %>%
   ungroup()
@@ -555,95 +555,9 @@ write.csv(ls_munis_AE_onlycode,
 )
 
 
-# 3) Append MapBiomas Land Transition Data -------
-# Merge df from DiD with df of RVCs to filter land change per category pre-post 
-#df_mapb <- read.csv() or readRDS()
-df_mapb <- readRDS("../Data_Derived/df_mapb8_trans_2yr3yr.rds")
 
-# double-check df_alltime has all years 
-df_alltime %>%
-  group_by(
-    muni_id, destination) %>% 
-  summarize(
-    n_years = n_distinct(year),
-    expected = max(year) - min(year) + 1,
-    .groups = "drop"
-  ) %>%
-  filter(n_years != expected)
-
-# make 'df_alltime' wide with domestic, intl, total as their own columns
-df_alltime_mapb <- left_join(df_alltime, df_mapb, by = c('year', 'muni_id'))
-
-# merge on df_alltime INTO df_cerr on 'year' and 'muni_id'
-## result should be one row = one muni_id per one year per one "To-Soybean" Transition
-glimpse(df_alltime_mapb)
-# head(df_alltime_mapb)
 
 # XX) PICK UP HERE AFTER MOVING PLOTTING CODE --------
-#4) Append Soy Area Harvested ------
-## 4.0) Import & clean from TRASE as a proxy (they only use area planted, not harvested) ----
-
-# load data
-csv_source_soyarea <- read.csv(paste0(folder_source, "TRASE_spatial-metrics-brazil-soy-soy_area_municipality.csv"))
-
-# clean to match other 'df'
-df_soyarea_p_trase <- csv_source_soyarea %>%   
-  # rename to match 'soy_df_split'
-  rename(
-    muni_id = region_trase_id,
-    soy_area = soy_area_hectares) %>% 
-  # Convert TRASE municipality IDs to numeric IBGE codes
-  mutate(
-    muni_id = as.numeric(sub("^BR-", "", muni_id))
-  ) %>% 
-  # filter to muni's in analysis
-  #filter(muni_id %in% muni_codes_cerr) %>% 
-  select(year, muni_id, soy_area)
-
-# CHECK if each has municipality has all the years
-df_soyarea_p_trase %>%
-  group_by(muni_id) %>%
-  summarize(
-    n_years = n_distinct(year),
-    expected = max(year) - min(year) + 1,
-    .groups = "drop"
-  ) %>%
-  filter(n_years != expected)
-
-# add missing years so that we can get the 3-year rolling sum for transition values
-# NOTE: we use NA here becuase if there is no year data then IBGE did not have it, doesn't guarantee 0 ha
-df_soyarea_p_trase <- df_soyarea_p_trase %>%
-  group_by(muni_id) %>%
-  complete(year = min(year):max(year),
-           fill = list(soy_area = NA)) %>%
-  ungroup()
-
-# get the 3 year rolling sum
-df_soyarea_p_trase <- df_soyarea_p_trase %>%
-  arrange(year.by_group = TRUE) %>%
-  group_by(muni_id) %>%
-  # coalesce gets first non-missing value, so, here, it double-checks there are no NA values before summing
-  mutate(
-    soy_area_3yr =
-      coalesce(soy_area, 0) +
-      coalesce(lag(soy_area, 1), 0) +
-      coalesce(lag(soy_area, 2), 0),
-    soy_area_2yr =
-      coalesce(soy_area, 0) +
-      coalesce(lag(soy_area, 1), 0) 
-  ) %>%
-  ungroup() 
-
-# check 
-glimpse(df_soyarea_p_trase)
-
-# select only necessary columns for merge 
-df_soyarea_p_trase <- df_soyarea_p_trase %>% 
-  select(year, muni_id, soy_area_3yr, soy_area_2yr, soy_area)
-
-# merge with df
-df_alltime_3yr <- left_join(df_alltime, df_soyarea_p_trase, by = c('year', 'muni_id'))
-t <- df_alltime_3yr %>% select(muni_id, year, destination, soy_area.x, soy_area.y, group_alltime)
 
 # 5) Append Cattle Density ----
 ## From other scripts #######
