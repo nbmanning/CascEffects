@@ -11,8 +11,15 @@ rm(list = ls())
 # 0) Load Libraries & Set Paths and Constants ------------------------------------
 
 ## Libraries ##########
+library(dplyr)
+library(ggplot2)
+library(stringr)
+library(stringi) # removing accents
 
+## Paths ##########
 folder_derived <- "../Data_Derived/"
+folder_source <- "../Data_Source/MapBiomas/"
+
 # 3) Add MapBiomas Land Conversion Values to this ----------
 ## NOTE: maybe use Conversion intervals >1?
 
@@ -25,9 +32,51 @@ folder_derived <- "../Data_Derived/"
 
 ## 3.1) Load in MapBiomas Transition ------
 
+# 1) Load in MapBiomas Transition ------
+# Load collection 8 data in tabular form 
+csv_br_trans_m <- read.csv(file.path(folder_source, "SOURCE_transonly_col8_mapbiomas_municip.csv"), encoding = "UTF-8")
+names(csv_br_trans_m)
+
+
+## 1.1) Tidy -----
+
+df <- csv_br_trans_m
+
+# remove all accents
+df$state <- stri_trans_general(str = df$state,  id = "Latin-ASCII")
+df$biome <- stri_trans_general(str = df$biome,  id = "Latin-ASCII")
+names(df)
+
+# select levels and years to reduce df size 
+df <- dplyr::select(df, c("state","municipality", "geocode", "biome", 
+                          "from_level_3", "to_level_3",
+                          "from_level_4", "to_level_4",
+                          #"X1985.1986", "X1986.1987", "X1987.1988", "X1988.1989", "X1989.1990", 
+                          #"X1990.1991", "X1991.1992", "X1992.1993", "X1993.1994", "X1994.1995", "X1995.1996", "X1996.1997", "X1997.1998", "X1998.1999",    
+                          "X1999.2000", "X2000.2001", "X2001.2002", "X2002.2003", "X2003.2004",    "X2004.2005",    "X2005.2006",   
+                          "X2006.2007",    "X2007.2008",    "X2008.2009",    "X2009.2010",   "X2010.2011", "X2011.2012",    "X2012.2013",   
+                          "X2013.2014",    "X2014.2015",    "X2015.2016",  "X2016.2017",    "X2017.2018",   
+                          "X2018.2019",    "X2019.2020",    "X2020.2021"))
+
+# remove all but the last four digits of all the columns 
+names(df) <- str_sub(names(df), - 4, - 1)
+names(df)
+
+# rename columns 
+# BEWARE HERE, this is manual for now, if you change the 'select' above then you need to change this as well 
+colnames(df)[colnames(df) %in% c("tate", "lity", "code", "iome", "el_3", "el_3",  "el_4", "el_4")] <- c("state", "municipality", "geocode", "biome", 
+                                                                                                        "from_level_3", "to_level_3",
+                                                                                                        "from_level_4", "to_level_4")
+names(df)
+
+## 1.2) Make 'long' -----
+# gather to make into a long dataset; change the number if you changed 'select' above
+ncol(df)
+df <- gather(df,"year","ha",9:ncol(df))  
+
 # NOTE: this is from 'MSU\TC_SIMPLEG_USBR_Zenodo_v1.1\TC_SIMPLEG_USBR_Zenodo\Data_Derived'
 # Generated using 'C:\Users\Nick Manning\OneDrive - Michigan State University\Desktop\'MSU\TC_SIMPLEG_USBR_Zenodo_v1.1\TC_SIMPLEG_USBR_Zenodo\Code\3c_MapBiomas.R'
-load(file = file.path(folder_derived, "mapb_col8_clean_long.Rdata"))
+# load(file = file.path(folder_derived, "mapb_col8_clean_long.Rdata"))
 df_mapb_der <- df
 
 # NOTE: THIS INCLUDES ALL 
@@ -104,7 +153,7 @@ df_rvc_agg_full <- df_rvc_agg %>%
   ungroup()
 
 # get the 2-year and 3-year rolling sum
-df_3yr <- df_rvc_agg_full %>%
+df_2yr_3yr <- df_rvc_agg_full %>%
   arrange(year.by_group = TRUE) %>%
   group_by(
     muni_id, biome,
@@ -112,42 +161,61 @@ df_3yr <- df_rvc_agg_full %>%
   ) %>%
   # coalesce gets first non-missing value, so, here, it double-checks there are no NA values before summing
   mutate(
-    ha_3yr =
+    
+    # rolling sum
+    ha_2yr_sum =
+      coalesce(ha, 0) +
+      coalesce(lag(ha, 1), 0),
+    
+    ha_3yr_sum =
       coalesce(ha, 0) +
       coalesce(lag(ha, 1), 0) +
       coalesce(lag(ha, 2), 0),
-    ha_2yr =
-      coalesce(ha, 0) +
-      coalesce(lag(ha, 1), 0)
+
+    
+    # rolling mean
+    ha_2yr_mean =
+      (coalesce(ha, 0) +
+         coalesce(lag(ha, 1), 0)) / 2,
+    
+    ha_3yr_mean =
+      (coalesce(ha, 0) +
+         coalesce(lag(ha, 1), 0) +
+         coalesce(lag(ha, 2), 0)) / 3,
+    
+    
   ) %>%
   ungroup()
 
 # double-check manually 
-# df_3yr %>%
+# df_2yr_3yr %>%
 #   filter(
 #     muni_id == 5200050,
 #   ) %>%
 #   select(year, ha, ha_3yr)
 
 # select only those columns necessary for joining
-df_2yr_3yr <- df_3yr %>% select(year, muni_id, ha_3yr, ha_2yr)
+df_2yr_3yr <- df_2yr_3yr %>% select(year, muni_id, ha_2yr_sum, ha_3yr_sum, ha_2yr_mean, ha_3yr_mean)
 
 # select down to only two columns: 'muni_id' & 'ha' to make joining seamless
-df_mapb <- df_rvc_agg_full %>% 
+df_mapb_trans <- df_rvc_agg_full %>% 
   left_join(df_2yr_3yr, by = c('year', 'muni_id')) %>% 
   filter(year >= 2007 & year <= 2017) %>% #
-  select('year', 'muni_id', 'ha', 'ha_2yr', 'ha_3yr') %>% 
+  select('year', 'muni_id', 'ha', 'ha_2yr_sum', 'ha_3yr_sum', 'ha_2yr_mean', 'ha_3yr_mean') %>% 
   rename(
     ha_trans_mapb = ha,
-    ha_2yr_trans_mapb = ha_2yr,
-    ha_3yr_trans_mapb = ha_3yr
+    ha_2yr_trans_sum = ha_2yr_sum,
+    ha_3yr_trans_sum = ha_3yr_sum,
+    ha_2yr_trans_mean = ha_2yr_mean,
+    ha_3yr_trans_mean = ha_3yr_mean
   )
+
 ## 3.5) Merge df from DiD with df of RVCs to filter land change per category pre-post  ------
-names(df_mapb)
+names(df_mapb_trans)
 
 # 4) Save RDS for joining --------
 saveRDS(
-  df_mapb,
+  df_mapb_trans,
   file = "../Data_Derived/df_mapb8_trans_2yr3yr.rds"
 )
 
