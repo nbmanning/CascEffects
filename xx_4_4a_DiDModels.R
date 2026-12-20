@@ -18,6 +18,7 @@ library(ggplot2)
 library(fixest)
 library(spdep)
 library(modelsummary)
+library(flextable) # for saving the table 
 
 # Set Paths 
 folder_source <- "../Data_Source/"
@@ -626,19 +627,108 @@ table(map_resid$lisa_cluster)
 
 ## 7.1) Table with model findings (Table 1) ----
 
-XX PICK UP HERE 
-
 # print model summary
-table_summary <- modelsummary(
+(table_summary <- modelsummary(
   list(
-    ""
+    "2-Year Area FE with clustered SE" = m_2y_sum_twfe_clust,
+    "2-Year Area Event Study" = m_2y_sum_event_cov
   ),
   # list(
   #   "Annual Area Event-Study" = m_1y_event_cov,
   #   "2-Year Sum Area Event-Study" = m_2y_event_cov#,
   #   #"3-Year Sum Area Event-Study" = m_3y_event_cov
   # ),
-  stars = c('.' = .1, '*' = .05, '**' = .01))
+  stars = c('.' = .1, '*' = .05, '**' = .01),
+  output = "flextable")
+)
+
+# save model summary
+
+## save as word table 
+# save_as_docx(table_summary, path = "../Figures/_table_modelresults.docx")
+
+## save as PNG
+save_as_image(
+  table_summary,
+  "../Figures/_table_modelresults.png",
+  scale = 3
+)
+
+
 ## 7.2) Event Study Plot (Figure 5) -----
 
+## plot and edit title 
+
+
+## save 
+png(
+  filename = "../Figures/_fig_eventstudy_area_2y.png",
+  width = 8,
+  height = 5,
+  units = "in",
+  res = 600
+)
+
+# plot
+iplot(
+  m_2y_sum_event_cov,
+  
+  # Title and labels
+  main = "Dynamic Effects of Treatment on 2-Year Cumulative Soybean Area",
+  xlab = "",
+  ylab = "Estimated Treatment Effect (ha)"#,
+  
+  # # Points and lines
+  # col = "black",
+  # pt.pch = 16,
+  # pt.cex = 1.2,
+  
+  # Formatting
+  # grid = TRUE
+  )
+
+# Close graphics device and save
+dev.off()
+
 ## 7.3) Figure with Full Model Residuals & 2013 Residual Map & 2013 LISA  ----
+
+### 7.3.1) Save Residual Plots ---------
+p_diagnostics <- (p_hist | p_qq | p_resid) +
+  plot_annotation(tag_levels = "A") &
+  theme(
+    plot.tag = element_text(size = 14, face = "bold")
+  )
+
+p_diagnostics
+
+ggsave(
+  filename = "../Figures/_fig_residuals.png",
+  plot = p_diagnostics,
+  width = 18,
+  height = 6,
+  units = "in",
+  dpi = 600,
+  bg = "white"
+)
+
+### 7.3.2) Save Map of Residuals -------
+ggsave(
+  filename = "../Figures/_fig_residuals_map.png",
+  plot = p_map_resid,
+  width = 9,
+  height = 9,
+  units = "in",
+  dpi = 600,
+  bg = "white"
+)
+
+### 7.3.3) Save LISA Map ------
+ggsave(
+  filename = "../Figures/_fig_residuals_lisa.png",
+  plot = p_map_lisa,
+  width = 9,
+  height = 9,
+  units = "in",
+  dpi = 600,
+  bg = "white"
+)
