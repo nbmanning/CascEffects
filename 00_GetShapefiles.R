@@ -23,7 +23,7 @@ library(dplyr)
 # Read micro-regions
 micro <- read_micro_region(
   code_micro = "all",
-  year = 2010,
+  year = 2013,
   simplified = F,
   showProgress = TRUE
 )
@@ -50,7 +50,7 @@ str(micro)
 shp_micro_in_cerr <- st_intersection(micro, shp_br_cerr)
 # terra::plot(shp_micro_in_cerr$geom)
 
-shp_code_micro <- shp_micro_in_cerr %>% select(code_micro, geom)
+# shp_code_micro <- shp_micro_in_cerr %>% select(code_micro, geom)
 
 ## 1.2: get territory codes for municipalities in intersection -----
 micro_codes_names_cerr <- shp_micro_in_cerr %>% select(code_state, abbrev_state, name_state, code_micro, name_micro) %>% st_drop_geometry()
@@ -70,9 +70,13 @@ str(shp_muni)
 # get municipalities that are at all within the Cerrado
 shp_muni_in_cerr <- st_intersection(shp_muni, shp_br_cerr)
 
+# # get munis in Cerrado ??
+shp_muni_cerrado_wholemuni <- shp_muni %>%
+  filter(lengths(st_intersects(geometry, shp_br_cerr)) > 0)
+
 ## 2.2: Get Territory Codes for Municipalities in Intersection -----
 # get shp of intersecting municipalities
-shp_code_muni <- shp_muni_in_cerr %>% select(code_muni, geom)
+shp_code_muni <- shp_muni_in_cerr %>% select(code_muni, geometry)
 
 # get only codes of intersecting
 muni_codes_cerr <- shp_muni_in_cerr$code_muni
@@ -81,7 +85,30 @@ muni_codes_cerr <- shp_muni_in_cerr$code_muni
 # save 
 save(muni_codes_cerr, file = "../Data_Derived/muni_codes_cerr.Rdata")
 
-# 3: Save General Rdata ------
+# 3: Get MATOPIBA outline ----
+# use 'geobr' package  
+shp_muni_matopiba <- 
+  shp_muni_cerrado_wholemuni %>% 
+  # shp_muni_in_cerr %>%
+  filter(
+    abbrev_state %in%
+      c("MA", "TO", "PI", "BA")
+  ) %>%
+  summarise() %>%
+  st_boundary() %>%
+  st_concave_hull(ratio = 0.05)
+
+# save 
+saveRDS(shp_muni_matopiba, file = "../Data_Derived/shp_muni_matopiba.rds")
+
+# 4: Get Mato Grosso Outline ------
+# Mato Grosso state boundary
+shp_mt_state <- read_state(
+  code_state = "MT",
+  year = 2013
+)
+
+#5: Save General Rdata ------
 # save general shapefiles
-save(shp_br_cerr, shp_muni, shp_code_muni, shp_muni_in_cerr,
+save(shp_br_cerr, shp_muni_cerrado_wholemuni, shp_muni, shp_code_muni, shp_muni_in_cerr, shp_mt_state, shp_muni_matopiba,
      file = "../Data_Derived/land_trans_shp.RData")
