@@ -23,11 +23,10 @@ library(flextable) # for saving the table
 # Set Paths 
 folder_source <- "../Data_Source/"
 folder_derived <- "../Data_Derived/" 
-
+folder_fig <- "../Figures/"
 
 # 1) Load & Prep Data ---- 
 
-## 1.2) Load & Set Treat + Post ----
 # Load df from "append" scripts
 df_attgt <- readRDS(file.path(folder_derived, "df_did_appendeddata.rds"))
 
@@ -50,7 +49,7 @@ df_2t <- df_attgt %>%
 
 # 2) Estimating TWFE Models --------
 
-## 2.1a) TWFE Area Sum MOdels -----
+## 2.1a) TWFE Area Sum Models -----
 # Annual model with clustering 
 m_1y_sum_twfe_clust <- feols(
   soy_area ~ treated:post + cattle + ha_pasture | 
@@ -217,23 +216,23 @@ df_2t_resid_post <- df_2t_resid_post %>%
 
 ## 4.2) Plot Residuals ------
 
-### 4.2.0) Event Study Residuals --------
+### 4.2.1) Event Study Residuals --------
 
-# 1. Histogram of residuals
+## Histogram of residuals
 (p_hist <- ggplot(df_2t_resid, aes(x = residual)) +
   geom_histogram(bins = 30, fill = "steelblue", color = "black") +
   labs(x = "Residuals", y = "Frequency") +
   theme_classic()
 )
 
-# 2. QQ plot with reference line
+## QQ plot with reference line
 p_qq <- ggplot(df_2t_resid, aes(sample = residual)) +
   stat_qq() +
   stat_qq_line(color = "red") +
   labs(x = "Theoretical Quantiles", y = "Sample Quantiles") +
   theme_classic()
 
-# 3. Residuals vs. fitted values
+## Residuals vs. fitted values
 p_resid <- ggplot(df_2t_resid, aes(x = fitted, y = residual)) +
   geom_point(alpha = 0.5) +
   geom_hline(yintercept = 0, color = "red") +
@@ -249,7 +248,7 @@ p_diagnostics <- (p_hist | p_qq | p_resid) +
 
 p_diagnostics
 
-### 4.2.1) 2013 Residuals --------
+### 4.2.2) 2013 Residuals --------
 # 1. Histogram of residuals
 p_hist_2013 <- ggplot(df_2t_resid_2013, aes(x = resid2013)) +
   geom_histogram(bins = 30, fill = "steelblue", color = "black") +
@@ -279,100 +278,17 @@ p_diagnostics_2013 <- (p_hist_2013 | p_qq_2013 | p_resid_2013) +
 
 p_diagnostics_2013
 
-### 4.2.2) Post-Shock Residuals --------
-# NOTE: this is estimated from a different model! We use the TWFE, which estimates Treatment x Post 
-(p_hist_post <- ggplot(df_2t_resid_post, aes(x = mean_post_residual)) +
-  geom_histogram(bins = 30, fill = "steelblue", color = "black") +
-  labs(x = "Residuals", y = "Frequency") +
-  theme_classic()
-)
-
-# 2. QQ plot with reference line
-(p_qq_post <- ggplot(df_2t_resid_post, aes(sample = mean_post_residual)) +
-  stat_qq() +
-  stat_qq_line(color = "red") +
-  labs(x = "Theoretical Quantiles", y = "Sample Quantiles") +
-  theme_classic()
-)
-
-# 3. Residuals vs. fitted values
-(p_resid_post <- ggplot(df_2t_resid_post, aes(x = mean_post_fitted, y = mean_post_residual)) +
-  geom_point(alpha = 0.5) +
-  geom_hline(yintercept = 0, color = "red") +
-  labs(x = "Fitted Values", y = "Residuals") +
-  theme_classic()
-)
-
-## Combined
-p_diagnostics_post <- (p_hist_post | p_qq_post | p_resid_post) +
-  plot_annotation(tag_levels = "A") &
-  theme(
-    plot.tag = element_text(size = 14, face = "bold")
-  )
-
-p_diagnostics_post
-
-## 4.X) Function? -----
-
-# f_p_resid_diagnostic <- function(p_res_model, p_res_x, p_res_title,
-#                                  p_res_fitted = "fitted") {
-#   
-#   # Histogram of residuals
-#   p_hist <- ggplot(p_res_model, aes(x = .data[[p_res_x]])) +
-#     geom_histogram(bins = 30, fill = "steelblue", color = "black") +
-#     labs(x = "Residuals", y = "Frequency") +
-#     theme_classic()
-#   
-#   # QQ plot with reference line
-#   p_qq <- ggplot(p_res_model, aes(sample = .data[[p_res_x]])) +
-#     stat_qq() +
-#     stat_qq_line(color = "red") +
-#     labs(x = "Theoretical Quantiles", y = "Sample Quantiles") +
-#     theme_classic()
-#   
-#   # Residuals vs. fitted values
-#   p_resid <- ggplot(
-#     p_res_model,
-#     aes(x = .data[[p_res_fitted]], y = .data[[p_res_x]])
-#   ) +
-#     geom_point(alpha = 0.5) +
-#     geom_hline(yintercept = 0, color = "red") +
-#     labs(x = "Fitted Values", y = "Residuals") +
-#     theme_classic()
-#   
-#   # Combine diagnostic plots
-#   p_diagnostics <- (p_hist | p_qq | p_resid) +
-#     plot_annotation(
-#       title = p_res_title,
-#       tag_levels = "A"
-#     ) &
-#     theme(
-#       plot.tag = element_text(size = 14, face = "bold")
-#     )
-#   
-#   return(p_diagnostics)
-# }
-# 
-# f_p_resid_diagnostic(
-#   p_res_model = df_2t_resid_2013,
-#   p_res_x  = "residual_2013",
-#   p_res_title = paste0("2013 Residuals from", res_model)
-# )
 
 # 5) Map Residuals -----
 
 ## 5.1) Load Spatial Data ---
 
 ## Cerradp Munis
-sf_map_alltime_munis <- readRDS("../Data_Derived/sf_map_alltime_munis.rds") %>%
+sf_map_alltime_munis <- readRDS(file.path(folder_derived, "sf_map_alltime_munis.rds")) %>%
   rename(muni_id = code_muni)
 
 # load data from 00_GetShapefiles.R 
-load("../Data_Derived/land_trans_shp.RData")
-
-## Load MATOPIBA outline 
-# shp_muni_matopiba <- readRDS("../Data_Derived/shp_muni_matopiba.rds")
-
+load(file.path(folder_derived, "land_trans_shp.RData"))
 
 ## Join Residuals to Municipalities
 map_resid <- sf_map_alltime_munis %>%
@@ -645,12 +561,12 @@ table(map_resid$lisa_cluster)
 # save model summary
 
 ## save as word table 
-# save_as_docx(table_summary, path = "../Figures/_table_modelresults.docx")
+# save_as_docx(table_summary, path = file.path(folder_fig, "_table_modelresults.docx"))
 
 ## save as PNG
 save_as_image(
   table_summary,
-  "../Figures/_table_modelresults.png",
+  file.path(folder_fig, "_table_modelresults.png"),
   scale = 3
 )
 
@@ -662,7 +578,7 @@ save_as_image(
 
 ## save 
 png(
-  filename = "../Figures/_fig_eventstudy_area_2y.png",
+  filename = file.path(folder_fig, "_fig_eventstudy_area_2y.png"),
   width = 8,
   height = 5,
   units = "in",
@@ -702,7 +618,7 @@ p_diagnostics <- (p_hist | p_qq | p_resid) +
 p_diagnostics
 
 ggsave(
-  filename = "../Figures/_fig_residuals.png",
+  filename = file.path(folder_fig, "_fig_residuals.png"),
   plot = p_diagnostics,
   width = 18,
   height = 6,
@@ -713,7 +629,7 @@ ggsave(
 
 ### 7.3.2) Save Map of Residuals -------
 ggsave(
-  filename = "../Figures/_fig_residuals_map.png",
+  filename = file.path(folder_fig, "_fig_residuals_map.png"),
   plot = p_map_resid,
   width = 9,
   height = 9,
@@ -724,7 +640,7 @@ ggsave(
 
 ### 7.3.3) Save LISA Map ------
 ggsave(
-  filename = "../Figures/_fig_residuals_lisa.png",
+  filename = file.path(folder_fig, "_fig_residuals_lisa.png"),
   plot = p_map_lisa,
   width = 9,
   height = 9,
