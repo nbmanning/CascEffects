@@ -137,17 +137,20 @@ F_calc_diff <- function(data, year1, year2){
   # print the total change in crop production
   cat("\n\n PROD: % Change \n")
   sum_diff <- sum(newdf$production_diff, na.rm = T)
-  sum_old <- sum(newdf[year = year1]$soy_prod)
+  #sum_old <- sum(newdf[year = year1]$soy_prod)
+  sum_old <- sum(newdf$soy_prod[newdf$year == year1], na.rm = TRUE)
   print(sum_diff / sum_old *100)
 
   cat("\n\n AREA: % Change \n")
   sum_diff <- sum(newdf$area_diff, na.rm = T)
-  sum_old <- sum(newdf[year = year1]$soy_area)
+  #sum_old <- sum(newdf[year = year1]$soy_area)
+  sum_old <- sum(newdf$soy_area[newdf$year == year1], na.rm = TRUE)
   print(sum_diff / sum_old *100)  
   
   cat("\n\n YIELD: % Change \n")
   sum_diff <- sum(newdf$yield_diff, na.rm = T)
-  sum_old <- sum(newdf[year = year1]$soy_yield)
+  #sum_old <- sum(newdf[year = year1]$soy_yield)
+  sum_old <- sum(newdf$soy_yield[newdf$year == year1], na.rm = TRUE)
   print(sum_diff / sum_old *100)
   
   # get only the later year to remove all change NA's since we're only focused on change
@@ -202,6 +205,24 @@ t <- rbind(
 names(t_1217)
 names(t_1222)
 names(t)
+
+# remove all changes in soy yield that are changing from 0, since 0/0 == NA
+sf <- sf %>%
+  mutate(soy_yield = if_else(soy_area > 0, soy_yield, NA_real_))
+
+
+# its raw values, plus yield recalculated from production and area
+t <- rbind(
+  F_calc_diff(sf, 2012, 2013),
+  F_calc_diff(sf, 2012, 2015),
+  F_calc_diff(sf, 2012, 2017),
+  F_calc_diff(sf, 2012, 2022)
+) %>%
+  mutate(
+    production_diff = production_diff / 1000,
+    area_diff = area_diff / 1000
+  )
+
 
 F_facet <- function(data, var, units){
   
@@ -269,9 +290,33 @@ pf_prod <- F_facet(t, "production_diff", units = "1000 tons")
 pf_yield <- F_facet(t, "yield_diff", units = "kg/ha")
 pf_area <- F_facet(t, "area_diff", units = "kha")
 
+# add a setting to plot municipalities with no soy in 2012 to compare against 
+new_soy <- t %>%
+  filter(soy_area > 0, near(soy_area, area_diff * 1000))  # 2012 area was 0
+
+pf_yield <- pf_yield +
+  geom_sf(data = new_soy, fill = "grey60", color = NA)
+
+# how many per comparison
+count(st_drop_geometry(new_soy), years)
+ 
+pf_yield <- pf_yield +
+  scale_fill_scico(
+    palette = "bam", direction = 1, midpoint = 0, na.value = "white",
+    limits = c(-2000, 2000),
+    oob = scales::squish,
+    breaks = c(-2000, -1000, 0, 1000, 2000),
+    labels = c("\u2264 -2000", "-1000", "0", "1000", "\u2265 2000")
+  )
+
 # Plot on a grid - add legend after as three have NA's
 p1 <- pf_prod + pf_yield + pf_area 
 p1 <- p1 + plot_layout(nrow = 3) + plot_annotation(tag_levels = 'a')
 
-ggsave(paste0(folder_figures, "_gg_facet_soy_yap_2013_2015_2017_2022.png"),
-       plot = p1, width = 14, height = 12)
+# ggsave(paste0(folder_figures, "_gg_facet_soy_yap_2013_2015_2017_2022.png"),
+#        plot = p1, width = 14, height = 12)
+
+# save to different dimensions (18x22)
+ggsave(paste0(folder_figures, "_XX_gg_facet_soy_yap_2013_2015_2017_2022.png"),
+       plot = p1, width = 22, height = 18, units = "cm", dpi = 300,
+       device = ragg::agg_png, scaling = 0.6)
