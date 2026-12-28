@@ -28,16 +28,18 @@ library(cowplot)
 
 # 0 Set Constants  ------------------------
 # list all EU member states
-list_eu <- c("Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czech Republic", "Denmark", "Estonia", 
+list_eu_2013 <- c("Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czech Republic", "Denmark", "Estonia", 
              "Finland", "France", "Germany", "Greece", "Hungary", "Ireland", "Italy", "Latvia", "Lithuania", 
              "Luxembourg", "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", 
-             "Spain", "Sweden")
+             "Spain", "Sweden", "United Kingdom")
 
 # also list single countries of interest
 list_top_partners <- c("China", "United Kingdom", "Sweden") #CHN, GBR, SWE
 
 # years of interest for filtering 
 years_of_interest <- c(2010, 2011, 2012, 2013, 2014, 2015)
+
+
 
 # 1 Load & Prep Data ------------------------
 
@@ -130,6 +132,74 @@ ggsave(
   width = 10,
   height = 3.5
 )
+
+#######
+# 2 Line Plots ------------------------
+# Replaces all of the old Section 2. Each panel shows China, the EU (combined),
+# and the top 2 other partners.
+
+# add "Czechia" in case Comtrade uses that name instead of "Czech Republic"
+eu_names <- c(list_eu_2013, "Czechia")
+
+# collapse EU members into one "EU" partner
+df_plot <- bind_rows(df_us, df_br) %>%
+  mutate(Partner = if_else(PartnerDesc %in% eu_names, "EU", PartnerDesc)) %>%
+  group_by(ReporterDesc, Partner, Period) %>%
+  summarise(Fobvalue = sum(Fobvalue, na.rm = TRUE), .groups = "drop")
+
+# top 2 non-China, non-EU partners per reporter, by total value over all years
+# top_others <- df_plot %>%
+#   filter(!Partner %in% c("China", "EU")) %>%
+#   group_by(ReporterDesc, Partner) %>%
+#   summarise(total = sum(Fobvalue), .groups = "drop") %>%
+#   group_by(ReporterDesc) %>%
+#   slice_max(total, n = 2, with_ties = FALSE) %>%
+#   ungroup()
+
+print(top_others)  # check which countries were picked
+
+df_top <- df_plot %>%
+  filter(Partner %in% c("China", "EU")) #|
+           #paste(ReporterDesc, Partner) %in%
+           #paste(top_others$ReporterDesc, top_others$Partner))
+
+# fixed colors for China and EU; the others are assigned in order
+#other_names <- sort(unique(top_others$Partner))
+partner_cols <- c(
+  China = "thistle4",
+  EU = "thistle"#,
+  # setNames(c("forestgreen", "purple3", "grey40", "goldenrod3")[seq_along(other_names)],
+  #          other_names)
+)
+
+### FACET ###
+(gg_export_line <- ggplot(df_top, aes(x = Period, y = Fobvalue, color = Partner)) +
+    geom_line(linewidth = 1.2) +
+    geom_point(size = 3) +
+    geom_vline(xintercept = 2012, color = "red", linetype = "dashed", linewidth = 0.8) +
+    scale_color_manual(values = partner_cols, breaks = names(partner_cols)) +
+    theme_bw() +
+    facet_wrap(vars(ReporterDesc)) +
+    labs(x = "", y = "Export Value, FOB (USD)") +
+    theme(
+      legend.title = element_blank(),
+      legend.text = element_text(size = 15),
+      axis.text = element_text(size = 13),
+      axis.title = element_text(size = 15),
+      strip.text.x = element_text(size = 17, colour = "black")
+    )
+)
+
+# save
+ggsave(
+  "../Figures/exports_usbr.png",
+  plot = gg_export_line,
+  width = 12,
+  height = 4.5
+)
+
+#######
+
 
 # 3: Difference Stats -----------
 
@@ -457,6 +527,46 @@ gg_export_line_usbrworld <-  ggplot(df_usbr_world, aes(x=Period, y=Fobvalue, col
 
 gg_export_line_usbrworld
 
+#######
+### 4.1.2: Plot -----
+# set up legend manually
+col_US = "darkgoldenrod"
+col_BR = "dodgerblue4"
+
+# Plot
+gg_export_line_usbrworld <-  ggplot(df_usbr_world, aes(x=Period, y=Fobvalue, color = ReporterDesc)) +
+  geom_line(linewidth = 1.2) + 
+  geom_point(size = 3) +
+  geom_vline(xintercept = 2012, color = "red", linetype="dashed", linewidth=0.8)+
+  theme_bw()+
+  scale_color_manual(
+    name = "Country",
+    values = c(
+      US = col_US,
+      Brazil = col_BR),
+    breaks = c("US", "Brazil"))+
+  #facet_wrap(vars(ReporterDesc))+
+  labs(
+    title = "Annual Total Soybean Export Value to All Trading Partners",
+    subtitle = "Data Source: UN Comtrade",
+    x = "",
+    y = "Total Export Value, FOB (USD)",
+  )+
+  theme(
+    legend.title = element_blank(),
+    legend.text = element_text(size = 15),
+    legend.position = c(.90, .20),
+    axis.text = element_text(size = 13),
+    axis.title = element_text(size = 15),
+    strip.text.x = element_text(size = 17, colour = "black"),
+    #plot.title = element_text(size = 14),
+    #plot.subtitle = element_text(size = 11)
+    plot.title = element_blank(),
+    plot.subtitle = element_blank()
+  )
+
+gg_export_line_usbrworld
+#######
 
 ## 4.2: Combine Plots -----
 
@@ -475,7 +585,98 @@ print(combined_plot)
 # save 
 ggsave(
   combined_plot,
-  filename = "../Figures/exports_usbr_patch2.png",
-  width = 14,
+  filename = "../Figures/_figs4_exports_usbr_patch2.png",
+  width = 9,
   height = 6
 )
+
+
+
+# XX: Misc Code --------
+
+# XX.1: Get Export Value for Fig 1 --------
+
+# library(readxl)
+# library(dplyr)
+# library(stringr)
+# library(tidyr)
+# 
+# # EU countries
+# list_eu_2013 <- c(
+#   "Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus",
+#   "Czech Republic", "Denmark", "Estonia", "Finland",
+#   "France", "Germany", "Greece", "Hungary", "Ireland",
+#   "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta",
+#   "Netherlands", "Poland", "Portugal", "Romania",
+#   "Slovakia", "Slovenia", "Spain", "Sweden", "United Kingdom"
+# )
+# 
+# # 1. Load data
+# raw <- read_excel(
+#   "../Data_Source/UNComtrade_USBR_Exports_20072019_sheet.xlsx",
+#   sheet = "RelevantExportData"
+# )
+# 
+# # 2. Filter and prepare data
+# df <- raw %>%
+#   select(ReporterDesc, PartnerDesc, Period, Fobvalue) %>%
+#   mutate(
+#     ReporterDesc = str_replace_all(ReporterDesc, "USA", "US"),
+#     PartnerDesc = str_replace_all(PartnerDesc, "USA", "US")
+#   ) %>%
+#   filter(
+#     Period == 2013,
+#     ReporterDesc %in% c("US", "Brazil"),
+#     PartnerDesc %in% c(list_eu_2013, "China")
+#   ) %>%
+#   mutate(
+#     Destination = if_else(PartnerDesc %in% list_eu_2013, "EU", "China")
+#   )
+# 
+# # 3. Aggregate exports by origin and destination
+# df_1yr <- df %>%
+#   group_by(ReporterDesc, Destination) %>%
+#   summarise(
+#     Export_Quantity = sum(Fobvalue, na.rm = TRUE),
+#     .groups = "drop"
+#   ) %>%
+#   rename(Origin = ReporterDesc) %>%
+#   arrange(Origin, Destination)
+# 
+# # View results
+# print(df_1yr)
+# 
+# df_change <- df %>%
+#   filter(
+#     Period %in% c(2012, 2013),
+#     ReporterDesc %in% c("US", "Brazil"),
+#     PartnerDesc %in% c(list_eu_2013, "China")
+#   ) %>%
+#   mutate(
+#     Destination = if_else(PartnerDesc %in% list_eu_2013, "EU", "China")
+#   ) %>%
+#   group_by(ReporterDesc, Destination, Period) %>%
+#   summarise(
+#     Export_Value = sum(Fobvalue, na.rm = TRUE),
+#     .groups = "drop"
+#   ) %>%
+#   pivot_wider(
+#     names_from = Period,
+#     values_from = Export_Value,
+#     names_prefix = "Value_"
+#   ) %>%
+#   mutate(
+#     Percent_Change = if_else(
+#       Value_2012 > 0,
+#       (Value_2013 - Value_2012) / Value_2012 * 100,
+#       NA_real_
+#     )
+#   ) %>%
+#   select(
+#     Origin = ReporterDesc,
+#     Destination,
+#     Percent_Change
+#   ) %>%
+#   arrange(Origin, Destination)
+# 
+# print(df_change)
