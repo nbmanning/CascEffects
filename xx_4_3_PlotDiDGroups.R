@@ -15,6 +15,7 @@ library(dplyr)
 library(sf)
 library(scales)
 library(patchwork)
+library(ggspatial)
 
 # 1) Map ----------
 
@@ -33,7 +34,7 @@ df_did_data <- readRDS("../Data_Derived/df_did_appendeddata.rds")
 # get df of alltime
 df_map_did_data <- df_did_data %>%
   filter(
-    group_alltime %in% c("A", "E")
+    group_alltime %in% c("A", "B")
   ) %>%
   distinct(muni_id, group_alltime) %>% 
   rename(code_muni = muni_id)
@@ -49,26 +50,34 @@ sf_map_alltime_munis <- shp_muni_cerrado_wholemuni %>%
 
 # Set colors 
 color_A <- "goldenrod"
-color_E <- "firebrick4"
+color_B <- "firebrick4"
+
+color_A <- "#747C9D"
+color_B <- "#C3A17B"
 
 colors_groups <- c(
   "A" = color_A,
-  "E" = color_E
+  "B" = color_B
 )
 
 # Count municipalities by group
-n_E <- sum(sf_map_alltime_munis$group_alltime == "E", na.rm = TRUE)
+n_B <- sum(sf_map_alltime_munis$group_alltime == "B", na.rm = TRUE)
 n_A <- sum(sf_map_alltime_munis$group_alltime == "A", na.rm = TRUE)
 
 # Plot
-p_map <- ggplot() +
+(p_map <- ggplot() +
   # Municipalities
+  # geom_sf(
+  #   data = sf_map_alltime_munis,
+  #   aes(fill = group_alltime)#,
+  #   #color = NA
+  # ) +
   geom_sf(
     data = sf_map_alltime_munis,
-    aes(fill = group_alltime)#,
-    #color = NA
-  ) +
-  
+    aes(fill = group_alltime),
+    color = "grey65",
+    linewidth = 0.08
+  )+
   # # Cerrado boundary
   # geom_sf(
   #   data = shp_cerr,
@@ -88,24 +97,54 @@ p_map <- ggplot() +
     data = shp_muni_matopiba,
     fill = NA,
     color = "grey20",
-    linewidth = 0.6
+    linewidth = 0.2
   ) +
   
   scale_fill_manual(
     values = colors_groups,
-    breaks = c("E", "A"),
+    breaks = c("B", "A"),
+    labels = c("B", "A"),
     na.value = "white"
   ) +
   
-  labs(
-    fill = "Group",
-    title = "Municipalities in Exporting (E) and Domestic (A) Groups",
-    subtitle = paste0(
-      "Municipality Counts: Group E = ", scales::comma(n_E),
-      " | Group A = ", scales::comma(n_A))
-    ) +
+  # labs(
+  #   fill = "Group",
+  #   title = "Municipalities in Exporting (B) and Domestic (A) Groups",
+  #   subtitle = paste0(
+  #     "Municipality Counts: Group B = ", scales::comma(n_B),
+  #     " | Group A = ", scales::comma(n_A))
+  #   ) +
+    
+    labs(fill = "Group") +
+  
+  ## Scale bar
+  annotation_scale(
+    location = "bl",
+    width_hint = 0.25,
+    unit_category = "metric",
+    style = "bar",
+    text_family = "Arial",
+    text_cex = 0.8,
+    pad_x = unit(0.3, "cm"),
+    pad_y = unit(0.3, "cm")
+  ) +
+  
+  ## North arrow
+  annotation_north_arrow(
+    location = "bl",
+    which_north = "true",
+    style = north_arrow_minimal(
+      text_family = "Arial",
+      text_size = 8
+    ),
+    height = unit(1.0, "cm"),
+    width = unit(1.0, "cm"),
+    pad_x = unit(0.3, "cm"),
+    pad_y = unit(0.7, "cm")
+  ) +
   
   theme_void()
+)
 
 ### 1.2.2) Get Counts --------
 # get counts - SLOW
@@ -114,7 +153,7 @@ p_map <- ggplot() +
 # rename alltime & 1-year for DiD
 df_did_data <- df_did_data %>% 
   filter(
-    group_alltime %in% c("A", "E")
+    group_alltime %in% c("A", "B")
   )
 
 ls_munis_AE <- df_did_data %>% 
@@ -134,32 +173,43 @@ df_summary <- df_did_data %>%
     .groups = "drop"
   )
 
-# Group colors
-group_colors <- c("A" = "goldenrod", "E" = "firebrick4")
-
-
 # Plot
 (p_mean <- ggplot(
   df_summary,
   aes(x = year, y = mean_soy, color = group_alltime)
 ) +
-  geom_line(linewidth = 1) +
-  geom_point(size = 2) +
-  geom_vline(
-    xintercept = 2012,
-    linetype = "dashed"
-  ) +
+  geom_line(linewidth = 0.65) +
+  geom_point(size = 1.5) +
+  # geom_vline(
+  #   xintercept = 2012,
+  #   linetype = "dashed"
+  # ) +
+    geom_vline(
+      xintercept = 2012,
+      linetype = "dashed",
+      linewidth = 0.35,
+      color = "grey40"
+    )+
   scale_color_manual(
     values = colors_groups,
-    breaks = c("E", "A")) +
-  scale_x_continuous(breaks = 2007:2017) +
+    breaks = c("B", "A"),
+    labels = c("B", "A"),
+  ) +
+  scale_x_continuous(breaks = seq(2007, 2017, by = 2)) +
   scale_y_continuous(labels = label_comma()) +
   labs(
     x = NULL,
     y = "Mean 2-Year Soybean Area (ha)",
     color = "Group"
   ) +
-  theme_classic(base_size = 12)
+  #theme_classic(base_size = 12)
+    theme_classic(base_size = 9) +
+    theme(
+      axis.text = element_text(size = 8),
+      axis.title = element_text(size = 9),
+      axis.line = element_line(linewidth = 0.3),
+      axis.ticks = element_line(linewidth = 0.3)
+    )
 )
 
 # 3) Violin Plot -------
@@ -171,14 +221,28 @@ group_colors <- c("A" = "goldenrod", "E" = "firebrick4")
     fill = group_alltime
   )
 ) +
+  # geom_violin(
+  #   position = position_dodge(width = 0.8),
+  #   trim = TRUE,
+  #   alpha = 0.5
+  # ) +
   geom_violin(
     position = position_dodge(width = 0.8),
     trim = TRUE,
-    alpha = 0.5
-  ) +
+    alpha = 0.75,
+    linewidth = 0.3,
+    color = "grey30"
+  )+
   scale_fill_manual(
     values = colors_groups,
-    breaks = c("E", "A")) +
+    breaks = c("B", "A"),
+    labels = c("B", "A"),
+  ) +
+  scale_x_discrete(
+    breaks = as.character(
+      seq(2007, 2017, by = 2)
+    )
+  ) +
   #scale_y_continuous(labels = label_comma()) +
   scale_y_log10(labels = scales::comma)+
   labs(
@@ -186,26 +250,89 @@ group_colors <- c("A" = "goldenrod", "E" = "firebrick4")
     y = "2-Year Soybean Area (ha)",
     fill = "Group"
   ) +
-  theme_classic(base_size = 12))
+  #theme_classic(base_size = 12))
+  theme_classic(base_size = 9) +
+  theme(
+    axis.text = element_text(size = 8),
+    axis.title = element_text(size = 9),
+    axis.line = element_line(linewidth = 0.3),
+    axis.ticks = element_line(linewidth = 0.3)
+  )
+)
 
 # 4) Combine & Save -----
-# Combine plots using patchwork 
-(p_fig <- 
+# # Combine plots using patchwork 
+# (p_fig <- 
+#     (p_map | (p_mean / p_dist)) +
+#     plot_layout(
+#       widths = c(1.2, 1),
+#       guides = "collect"
+#     ) &
+#     theme(legend.position = "bottom")
+# )
+# 
+# # Save 
+# ggsave(
+#   filename = "../Figures/_Figure4.png",
+#   plot = p_fig,
+#   width = 12,
+#   height = 7,
+#   units = "in",
+#   dpi = 600,
+#   bg = "white"
+# )
+
+# Suppress legends in the map and mean plot
+p_map <- p_map +
+  theme(legend.position = "none")
+
+p_mean <- p_mean +
+  theme(legend.position = "none")
+
+# Keep one legend in the violin plot
+p_dist <- p_dist +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    legend.text = element_text(size = 8),
+    legend.key.size = grid::unit(3, "mm")
+  )
+
+# Combine plots
+# 4) Combine & Save -----
+
+# Collect legends into one centered legend
+# Keep map and line plot legends; remove violin legend
+p_map  <- p_map + labs(fill = "Group")
+p_mean <- p_mean + labs(color = "Group")
+p_dist <- p_dist + guides(fill = "none")
+
+# Combine plots with centered legends at bottom
+(p_fig <-
     (p_map | (p_mean / p_dist)) +
     plot_layout(
       widths = c(1.2, 1),
       guides = "collect"
     ) &
-    theme(legend.position = "bottom")
+    theme(
+      legend.position = "bottom",
+      legend.justification = "center",
+      legend.box.just = "center",
+      legend.direction = "horizontal",
+      legend.box = "horizontal",
+      legend.title = element_text(size = 9),
+      legend.text = element_text(size = 8),
+      legend.key.size = grid::unit(4, "mm"),
+      legend.spacing.x = grid::unit(2, "mm")
+    )
 )
 
-# Save 
 ggsave(
-  filename = "../Figures/_Figure4.png",
+  filename = "../Figures/_Figure4_18x22.png",
   plot = p_fig,
-  width = 12,
-  height = 7,
-  units = "in",
+  width = 22,
+  height = 18,
+  units = "cm",
   dpi = 600,
   bg = "white"
 )
