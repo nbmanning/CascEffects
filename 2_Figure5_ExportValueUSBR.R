@@ -26,7 +26,7 @@ library(ggplot2)
 library(stringr)
 library(cowplot)
 
-# 0 Set Constants  ------------------------
+# 0: Set Constants  ------------------------
 # list all EU member states
 list_eu_2013 <- c("Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czech Republic", "Denmark", "Estonia", 
              "Finland", "France", "Germany", "Greece", "Hungary", "Ireland", "Italy", "Latvia", "Lithuania", 
@@ -41,7 +41,7 @@ years_of_interest <- c(2010, 2011, 2012, 2013, 2014, 2015)
 
 
 
-# 1 Load & Prep Data ------------------------
+# 1: Load & Prep Data ------------------------
 
 raw <- read_excel("../Data_Source/UNComtrade_USBR_Exports_20072019_sheet.xlsx", sheet = "RelevantExportData")
 
@@ -52,8 +52,8 @@ df <- raw %>%
   mutate(PartnerDesc = str_replace_all(PartnerDesc, "USA", "US"))
   
 
-## 1.2 EDA  ------------------------
-### 1.2.1 viewing top partners  ------------------------
+## 1.2: EDA  ------------------------
+### 1.2.1: viewing top partners  ------------------------
 
 ### US ###
 df_us <- df %>% 
@@ -97,47 +97,44 @@ df_br_top <- df_br %>%
   slice_head(n = 5) %>% 
   ungroup()
 
-# 2 Line Plots ------------------------
+# 2: Line Plots ------------------------
 
 df_top <- rbind(df_us_top, df_br_top)
 
-### FACET ###
-(gg_export_line <-  ggplot(df_top, aes(x=Period, y=Fobvalue, color = PartnerDesc)) +
-  geom_line() + 
-  geom_point() +
-  geom_vline(xintercept = 2012, color = "red", linetype="dashed", linewidth=0.5)+
-  theme_bw()+
-  facet_wrap(vars(ReporterDesc))+
-  labs(
-    title = "Annual Soybean Export Value to Top Trade Partners",
-    subtitle = "Data Source: UN Comtrade",
-    x = "",
-    y = "Export Value, FOB (USD)",
-  )+
-  theme(
-    legend.title = element_blank(),
-    legend.text = element_text(size = 10),
-    axis.text = element_text(size = 9),
-    axis.title = element_text(size = 10),
-    strip.text.x = element_text(size = 12, colour = "black"),
-    plot.title = element_blank(),
-    plot.subtitle = element_blank()
-  )
-)
+# ### FACET ###
+# (gg_export_line <-  ggplot(df_top, aes(x=Period, y=Fobvalue, color = PartnerDesc)) +
+#   geom_line() + 
+#   geom_point() +
+#   geom_vline(xintercept = 2012, color = "red", linetype="dashed", linewidth=0.5)+
+#   theme_bw()+
+#   facet_wrap(vars(ReporterDesc))+
+#   labs(
+#     title = "Annual Soybean Export Value to Top Trade Partners",
+#     subtitle = "Data Source: UN Comtrade",
+#     x = "",
+#     y = "Export Value, FOB (USD)",
+#   )+
+#   theme(
+#     legend.title = element_blank(),
+#     legend.text = element_text(size = 10),
+#     axis.text = element_text(size = 9),
+#     axis.title = element_text(size = 10),
+#     strip.text.x = element_text(size = 12, colour = "black"),
+#     plot.title = element_blank(),
+#     plot.subtitle = element_blank()
+#   )
+# )
+# 
+# # save 
+# ggsave(
+#   gg_export_line,
+#   filename = "../Figures/exports_usbr.png",
+#   width = 10,
+#   height = 3.5
+# )
 
-# save 
-ggsave(
-  gg_export_line,
-  filename = "../Figures/exports_usbr.png",
-  width = 10,
-  height = 3.5
-)
 
-#######
-# 2 Line Plots ------------------------
-# Replaces all of the old Section 2. Each panel shows China, the EU (combined),
-# and the top 2 other partners.
-
+## 2.1: Get EU + China trade alone -----
 # add "Czechia" in case Comtrade uses that name instead of "Czech Republic"
 eu_names <- c(list_eu_2013, "Czechia")
 
@@ -160,45 +157,8 @@ print(top_others)  # check which countries were picked
 
 df_top <- df_plot %>%
   filter(Partner %in% c("China", "EU")) #|
-           #paste(ReporterDesc, Partner) %in%
-           #paste(top_others$ReporterDesc, top_others$Partner))
-
-# fixed colors for China and EU; the others are assigned in order
-#other_names <- sort(unique(top_others$Partner))
-partner_cols <- c(
-  China = "thistle4",
-  EU = "thistle"#,
-  # setNames(c("forestgreen", "purple3", "grey40", "goldenrod3")[seq_along(other_names)],
-  #          other_names)
-)
-
-### FACET ###
-(gg_export_line <- ggplot(df_top, aes(x = Period, y = Fobvalue, color = Partner)) +
-    geom_line(linewidth = 1.2) +
-    geom_point(size = 3) +
-    geom_vline(xintercept = 2012, color = "red", linetype = "dashed", linewidth = 0.8) +
-    scale_color_manual(values = partner_cols, breaks = names(partner_cols)) +
-    theme_bw() +
-    facet_wrap(vars(ReporterDesc)) +
-    labs(x = "", y = "Export Value, FOB (USD)") +
-    theme(
-      legend.title = element_blank(),
-      legend.text = element_text(size = 15),
-      axis.text = element_text(size = 13),
-      axis.title = element_text(size = 15),
-      strip.text.x = element_text(size = 17, colour = "black")
-    )
-)
-
-# save
-ggsave(
-  "../Figures/exports_usbr.png",
-  plot = gg_export_line,
-  width = 12,
-  height = 4.5
-)
-
-#######
+#paste(ReporterDesc, Partner) %in%
+#paste(top_others$ReporterDesc, top_others$Partner))
 
 
 # 3: Difference Stats -----------
@@ -460,6 +420,43 @@ diff5_n_q_usc <- e_q_usc_2013 - e_q_usc_5yravg_20082012
 diff5_p_q_usc <- (diff5_n_q_usc/e_q_usc_5yravg_20082012) *100
 
 # 4: Final Line Plot ---- 
+## 4.0: Set themes -----
+fig_theme <- theme(
+  legend.title = element_blank(),
+  legend.text = element_text(size = 15),
+  axis.text = element_text(size = 13),
+  axis.title = element_text(size = 11),
+  strip.text.x = element_text(size = 17, colour = "black")
+)
+
+# fixed colors for China and EU; the others are assigned in order
+#other_names <- sort(unique(top_others$Partner))
+partner_cols <- c(
+  China = "thistle4",
+  EU = "darkslategray3"#,
+  # setNames(c("forestgreen", "purple3", "grey40", "goldenrod3")[seq_along(other_names)],
+  #          other_names)
+)
+
+### FACET ###
+(gg_export_line <- ggplot(df_top, aes(x = Period, y = Fobvalue, color = Partner)) +
+    geom_line(linewidth = 1.2) +
+    geom_point(size = 3) +
+    geom_vline(xintercept = 2012, color = "red", linetype = "dashed", linewidth = 0.8) +
+    scale_color_manual(values = partner_cols, breaks = names(partner_cols)) +
+    theme_bw() +
+    facet_wrap(vars(ReporterDesc)) +
+    labs(x = "", y = "Export Value, FOB (USD)")+
+    fig_theme
+)
+
+# save
+# ggsave(
+#   "../Figures/exports_usbr.png",
+#   plot = gg_export_line,
+#   width = 12,
+#   height = 4.5
+# )
 
 ## 4.1: Get BR/US Trade with RoW ------
 
@@ -495,46 +492,6 @@ col_BR = "dodgerblue4"
 
 # Plot
 gg_export_line_usbrworld <-  ggplot(df_usbr_world, aes(x=Period, y=Fobvalue, color = ReporterDesc)) +
-  geom_line() + 
-  geom_point() +
-  geom_vline(xintercept = 2012, color = "red", linetype="dashed", linewidth=0.5)+
-  theme_bw()+
-  scale_color_manual(
-    name = "Country",
-    values = c(
-      US = col_US,
-      Brazil = col_BR),
-    breaks = c("US", "Brazil"))+
-  #facet_wrap(vars(ReporterDesc))+
-  labs(
-    title = "Annual Total Soybean Export Value to All Trading Partners",
-    subtitle = "Data Source: UN Comtrade",
-    x = "",
-    y = "Total Export Value, FOB (USD)",
-  )+
-  theme(
-    legend.title = element_blank(),
-    legend.text = element_text(size = 14),
-    legend.position = c(.90, .20),
-    axis.text = element_text(size = 9),
-    axis.title = element_text(size = 10),
-    strip.text.x = element_text(size = 12, colour = "black"),
-    #plot.title = element_text(size = 14),
-    #plot.subtitle = element_text(size = 11)
-    plot.title = element_blank(),
-    plot.subtitle = element_blank()
-  )
-
-gg_export_line_usbrworld
-
-#######
-### 4.1.2: Plot -----
-# set up legend manually
-col_US = "darkgoldenrod"
-col_BR = "dodgerblue4"
-
-# Plot
-gg_export_line_usbrworld <-  ggplot(df_usbr_world, aes(x=Period, y=Fobvalue, color = ReporterDesc)) +
   geom_line(linewidth = 1.2) + 
   geom_point(size = 3) +
   geom_vline(xintercept = 2012, color = "red", linetype="dashed", linewidth=0.8)+
@@ -553,20 +510,15 @@ gg_export_line_usbrworld <-  ggplot(df_usbr_world, aes(x=Period, y=Fobvalue, col
     y = "Total Export Value, FOB (USD)",
   )+
   theme(
-    legend.title = element_blank(),
-    legend.text = element_text(size = 15),
     legend.position = c(.90, .20),
-    axis.text = element_text(size = 13),
-    axis.title = element_text(size = 15),
-    strip.text.x = element_text(size = 17, colour = "black"),
     #plot.title = element_text(size = 14),
     #plot.subtitle = element_text(size = 11)
     plot.title = element_blank(),
     plot.subtitle = element_blank()
-  )
+  )+
+  fig_theme
 
 gg_export_line_usbrworld
-#######
 
 ## 4.2: Combine Plots -----
 
@@ -575,7 +527,7 @@ combined_plot <- plot_grid(
   gg_export_line,
   gg_export_line_usbrworld,
   ncol = 1,
-  labels = c("a", "b") # Optional: adds subplot labels
+  labels = c("A", "B") # Optional: adds subplot labels
 )
 
 # Display the combined plot
