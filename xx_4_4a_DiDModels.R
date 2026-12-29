@@ -1,7 +1,7 @@
 # Name: xx_4_4a_DiDModels.R
 # Purpose: Run 2xT event study and TWFE models 
 # Created On: 12/18/26
-# Last Edited: 12/22/26
+# Last Edited: 12/28/26
 # Author: Nick Manning
 
 # # # # # # # # # # # # # # # # # # # # # # # # 
@@ -75,7 +75,7 @@ df_attgt <- readRDS(file.path(folder_derived, "df_did_appendeddata.rds"))
 df_2t <- df_attgt %>%
   mutate(
     treated = if_else(
-      group_alltime == "E",
+      group_alltime == "B",
       1,
       0
     ),
@@ -129,7 +129,7 @@ m_2y_sum_event_cov <- feols(
 
 ## assign first.treat for the 'att_gt()' function
 t_df_attgt <- df_2t %>% 
-  mutate(first.treat = if_else(group_alltime == "E", 2012, 0))
+  mutate(first.treat = if_else(group_alltime == "B", 2012, 0))
 
 ## Fit the DiD model
 m_attgt_x <- att_gt(
@@ -464,7 +464,7 @@ modelsummary(
 # Prepare data
 t_df_attgt <- df_2t %>% 
   filter(year >= 2007) %>% 
-  mutate(first.treat = if_else(group_alltime == "E", 2012, 0))
+  mutate(first.treat = if_else(group_alltime == "B", 2012, 0))
 
 ### 4.1.1) Plot 95% CI -------
 # Estimate the CS Model 3 ways with the three estimation types provided by Baker et al., 2026
