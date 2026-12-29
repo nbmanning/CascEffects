@@ -836,24 +836,30 @@ table_honestdid <- robust_ci %>%
 
 # 5) Plot Residuals for a Given Model ----------
 
-## XX) Define Model------
-m_2y_sum_event_cov <- feols(
-  soy_area_2yr_sum ~
-    i(year, treated, ref = 2011) + 
-    cattle +
-    ha_pasture +
-    cattle:post + 
-    ha_pasture:post |
-    muni_id + year,
-  data = df_2t %>% 
-    # remove 2012 to avoid pre-treatment (2012 = 2011+2012)
-    filter( year != 2012),
-  cluster = ~muni_id
-)
-
-
 ## 5.0) Set Model to plot -----
+
 res_model <- m_2y_sum_event_cov
+
+## PNAS figure colors
+col_blue <- "#2166AC"
+col_red  <- "#B2182B"
+col_grey <- "#333333"
+
+## PNAS figure theme
+theme_pnas <- theme_classic(base_family = "Arial", base_size = 11) +
+  theme(
+    axis.title = element_text(size = 11, color = col_grey),
+    axis.text = element_text(size = 9, color = col_grey),
+    axis.line = element_line(color = col_grey, linewidth = 0.4),
+    axis.ticks = element_line(color = col_grey, linewidth = 0.4),
+    plot.tag = element_text(
+      family = "Arial",
+      size = 14,
+      face = "bold"
+    ),
+    plot.background = element_rect(fill = "white", color = NA)
+  )
+
 
 ## 5.1) Get Residuals from a given model ----
 
@@ -891,6 +897,13 @@ df_2t_resid_2013 <- df_2t_resid %>%
     resid2013 = residual
   )
 
+df_2t_resid_2015 <- df_2t_resid %>%
+  filter(year == 2015) %>%
+  select(
+    muni_id,
+    fitted,
+    resid2015 = residual
+  )
 # Other Potential Residuals to explore
 
 ## Mean Residual by Municipality
@@ -908,74 +921,75 @@ df_2t_resid_2013 <- df_2t_resid %>%
 # 
 # df_2t_resid_post <- df_2t %>%
 #   mutate(
-#     fitted = fitted(m_2y_sum_twfe_clust),
-#     residual = resid(m_2y_sum_twfe_clust)
+#     fitted = fitted(m_2y_sum_event_cov),
+#     residual = resid(m_2y_sum_event_cov)
 #   )
-# 
-# df_2t_resid_post <- df_2t_resid_post %>%
-#   filter(year >= 2012) %>%
-#   group_by(muni_id) %>%
-#   summarize(
-#     mean_post_residual = mean(residual, na.rm = TRUE),
-#     mean_post_fitted = mean(fitted, na.rm = TRUE),
-#     .groups = "drop"
-#   )
+
+
+df_2t_resid_post <- df_2t_resid %>%
+  filter(year >= 2012) %>%
+  group_by(muni_id) %>%
+  summarize(
+    mean_post_residual = mean(residual, na.rm = TRUE),
+    mean_post_fitted = mean(fitted, na.rm = TRUE),
+    .groups = "drop"
+  )
 
 ## 5.2) Plot Residuals ------
 
 ### 5.2.0) Set theme ------
-col_blue <- "#2166AC"
-col_red  <- "#B2182B"
-col_grey <- "#333333"
-
-theme_pnas <- theme_classic(base_family = "Arial", base_size = 11) +
-  theme(
-    ## Axis titles
-    axis.title = element_text(
-      family = "Arial",
-      size = 11,
-      color = col_grey
-    ),
-    
-    ## Axis tick labels
-    axis.text = element_text(
-      family = "Arial",
-      size = 9,
-      color = col_grey
-    ),
-    
-    ## Axis lines
-    axis.line = element_line(
-      color = col_grey,
-      linewidth = 0.4
-    ),
-    
-    ## Axis ticks
-    axis.ticks = element_line(
-      color = col_grey,
-      linewidth = 0.4
-    ),
-    
-    ## Panel labels
-    plot.tag = element_text(
-      family = "Arial",
-      size = 14,
-      face = "bold",
-      color = "black"
-    ),
-    
-    plot.tag.position = c(0.02, 0.98),
-    
-    ## Background
-    panel.background = element_blank(),
-    plot.background = element_rect(
-      fill = "white",
-      color = NA
-    ),
-    
-    ## Margins
-    plot.margin = margin(10, 10, 10, 10)
-  )
+# col_blue <- "#2166AC"
+# col_red  <- "#B2182B"
+# col_grey <- "#333333"
+# 
+# theme_pnas <- theme_classic(base_family = "Arial", base_size = 11) +
+#   theme(
+#     ## Axis titles
+#     axis.title = element_text(
+#       family = "Arial",
+#       size = 11,
+#       color = col_grey
+#     ),
+#     
+#     ## Axis tick labels
+#     axis.text = element_text(
+#       family = "Arial",
+#       size = 9,
+#       color = col_grey
+#     ),
+#     
+#     ## Axis lines
+#     axis.line = element_line(
+#       color = col_grey,
+#       linewidth = 0.4
+#     ),
+#     
+#     ## Axis ticks
+#     axis.ticks = element_line(
+#       color = col_grey,
+#       linewidth = 0.4
+#     ),
+#     
+#     ## Panel labels
+#     plot.tag = element_text(
+#       family = "Arial",
+#       size = 14,
+#       face = "bold",
+#       color = "black"
+#     ),
+#     
+#     plot.tag.position = c(0.02, 0.98),
+#     
+#     ## Background
+#     panel.background = element_blank(),
+#     plot.background = element_rect(
+#       fill = "white",
+#       color = NA
+#     ),
+#     
+#     ## Margins
+#     plot.margin = margin(10, 10, 10, 10)
+#   )
 ### 5.2.1) Event Study Residuals --------
 
 #### A) Histogram of residuals -----
@@ -1084,7 +1098,15 @@ map_resid <- sf_map_alltime_munis %>%
     df_2t_resid_2013,
     by = "muni_id"
   ) %>%
-  na.omit()
+  left_join(
+    df_2t_resid_2015,
+    by = "muni_id"
+  ) %>%
+  na.omit() %>% 
+  left_join(
+    df_2t_resid_post,
+    by = "muni_id"
+  )
 
 ## Map Residuals ---
 ## Residual Map for 2013
@@ -1209,12 +1231,17 @@ lw_queen <- nb2listw(
 
 ## 7.1) Global Moran's I ------
 
+### 7.1.1) 2013 Global -------
 ## run once
 moran.test(
   map_resid$resid2013,
   lw_knn
 )
 
+moran.test(
+  map_resid$resid2013,
+  lw_knn
+)
 ## Robustness with Queen's 
 moran.test(
   map_resid$resid2013,
@@ -1230,6 +1257,25 @@ moran.mc(
   lw_knn,
   nsim = 999
 )
+
+### 7.1.1) Avg. Post-Treatment Global -------
+
+## NOTE: Spatial weights are the same as for 2013
+
+# run once 
+moran.test(
+  map_resid$mean_post_residual,
+  lw_knn
+)
+
+# permutation 
+moran.mc(
+  map_resid$mean_post_residual,
+  lw_knn,
+  nsim = 999
+)
+
+
 
 ## 7.2) Local Moran's I ------
 
@@ -1471,7 +1517,10 @@ lisa_colors <- c(
 confint(m_1y_sum_twfe_clust_covpost, level = 0.95)
 confint(m_1y_sum_twfe_clust_covpost, level = 0.90)
 
+confint(m_2y_sum_event_cov, level = 0.95)
+confint(m_2y_sum_event_cov, level = 0.90)
 
+summary(m_attgt_dyn_x)
 # save model summary
 
 ## save as word table 
@@ -1492,8 +1541,8 @@ save_as_image(
 
 ## save 
 png(
-  filename = file.path(folder_fig, "_fig_eventstudy_area_2y_95.png"),
-  width = 8,
+  filename = file.path(folder_fig, "_fig5a_eventstudy_area_2y_95.png"),
+  width = 7.5,
   height = 5,
   units = "in",
   res = 600
@@ -1522,8 +1571,8 @@ iplot(
 dev.off()
 
 png(
-  filename = file.path(folder_fig, "_fig_eventstudy_area_2y_90.png"),
-  width = 8,
+  filename = file.path(folder_fig, "_fig5b_eventstudy_area_2y_90.png"),
+  width = 7.5,
   height = 5,
   units = "in",
   res = 600
@@ -1624,12 +1673,12 @@ p_final_residuals
 ggsave(
   filename = file.path(
     folder_fig,
-    "_SIFig_Residual_Diagnostics_Maps.png"
+    "_SIFig_Residual_Diagnostics_Maps_18x22.png"
   ),
   plot = p_final_residuals,
-  width = 12,
-  height = 9,
-  units = "in",
+  width = 22,
+  height = 18,
+  units = "cm",
   dpi = 600,
   bg = "white"
 )
@@ -1701,6 +1750,7 @@ table_summary_2x2_2xT_DynDiD <- modelsummary(
  stars = c('.' = .1, '*' = .05, '**' = .01)
 )
 
+table_summary_2x2_2xT_DynDiD
 # save model summary
 
 ## save as word table 
@@ -1713,7 +1763,28 @@ save_as_image(
   scale = 3
 )
 
-## 8.5 Robustness checks -------
+## 8.5) Robustness checks -------
+
+# print model summary
+m_1y_sum_event_cov <- feols(
+  soy_area ~
+    i(year, treated, ref = 2011) +
+    cattle +
+    ha_pasture + 
+    cattle:post + 
+    ha_pasture:post|
+    muni_id + year,
+  data = df_2t %>%
+    filter(year >= 2007),
+  cluster = ~muni_id
+)
+modelsummary(
+  list(
+    "Annual Area Event-Study" = m_1y_sum_event_cov,
+    "2-Year Sum Area Event-Study" = m_2y_sum_event_cov
+  ),
+  stars = c('.' = .1, '*' = .05, '**' = .01))
+
 
 modelsummary(
   list(
@@ -1722,6 +1793,17 @@ modelsummary(
   ),
   stars = c('.' = .1, '*' = .05, '**' = .01))
 
-p_cs_robustness
 
+ggsave(
+  filename = file.path(
+    folder_fig,
+    "_SIFig_Robustness_90.png"
+  ),
+  plot = p_cs_robustness_90,
+  width = 9,
+  height = 6,
+  dpi = 600,
+  #units = "cm",
+  bg = "white"
+)
 table_honestdid
