@@ -39,41 +39,39 @@ v_endyr <- 2017
 
 # variables to sum across
 vars_sum <- c(
-  #"def_exp",
-  #"em_net_def_exp",
-  #"em_gross_def_exp",
   "trade_volume",
-  "trade_value"#,
-  #"soy_area"
+  "trade_value"
 )
 
 # Description of filters # # # # #
 ## NOTE: Change Description with each run ########
 
-desc_DiD_abbv <- "AE_35PP_SDITL20_ITPG80L20_BIG6G80"
+desc_DiD_abbv <- "AB_35PP_SDITL20_ITPG80L20_BIG6G80"
 
 desc_DiD <- 
   "Filters: \n
-BOTH Groups A & E: 
+BOTH Groups A & B: 
 3/5 Years Pre/Post; 
 SD < 1Q; 
-Intl Trade <0.2 (A) >0.8 (E) \n
+Intl Trade <0.2 (A) >0.8 (B) \n
 
-ONLY Group E: 
+ONLY Group B: 
 Mean Intl Trade >1Q; 
 Pre-Shock Big 6 Trade >0.8"
+
 # Description:
-## Analysis Goal:   
-### Soy Area 3-Year Rolling Sum
+
+## Groups 
+### Groups A (Domestic) and B (international)
 
 ## Missing Data Filter:
-### 3 out of the 5 analysis years need data 
+### 3 out of the 5 analysis years need data in both Pre and Post 
 
 ## SD filter:
 ### Standard Deviation (SD) of the Intl Trade Proportions (IT) needs to be Less than (L) 0.20 (i.e. consistently trading international)
 
-## AE Proportion Filter:
-### Intl. Trade Proportion needs to be greater than (G) 0.80 for E and <0.20 (L) for A (i.e. predominantly trading international)
+## AB Proportion Filter:
+### Intl. Trade Proportion needs to be greater than (G) 0.80 for B and <0.20 (L) for A (i.e. predominantly trading international)
 
 ## Big 6 Filter:
 ### Greater than 80% of pre-shock export volume is coming from Big 6 companies
@@ -336,7 +334,7 @@ soy_df_split <- soy_df_split %>%
   ) %>%
   ungroup() %>%
   
-  # Municipality international trade proportion across entire study period (for Group A or E later)
+  # Municipality international trade proportion across entire study period (for Group A or B later)
   group_by(muni_id) %>%
   mutate(
     prop_intl_alltime = {
@@ -458,8 +456,8 @@ quantile(
 v_trade_inst_q1 <- round(as.numeric(quantile(trade_instability$sd_prop_intl[trade_instability$sd_prop_intl > 0], 0.25, na.rm = T)), 3)
 
 ### Calculate threshold for minimum mean international trade volume ###
-# Municipality-level data needed for separately calculating the threshold for Group E assignment
-df_groupE <- soy_df_split %>%
+# Municipality-level data needed for separately calculating the threshold for Group B assignment
+df_groupB <- soy_df_split %>%
   distinct(
     muni_id,
     prop_intl_alltime,
@@ -477,9 +475,9 @@ df_groupE <- soy_df_split %>%
     sd_prop_intl < v_trade_inst_q1,
   )
 
-# calculate the threshold for Group E assignment
+# calculate the threshold for Group B assignment
 #x_intl_volume_threshold <- 1000
-x_intl_volume_threshold <- as.numeric(quantile(df_groupE$mean_intl_volume, 0.25))
+x_intl_volume_threshold <- as.numeric(quantile(df_groupB$mean_intl_volume, 0.25))
 
 
 ## 1.3) Apply filters HERE -------
@@ -495,12 +493,12 @@ soy_df_split2 <- soy_df_split %>%
         sd_prop_intl < v_trade_inst_q1 
       ~ "A",
       
-      # Group E: consistently international and sufficiently large exporter
+      # Group B: consistently international and sufficiently large exporter
       prop_intl_alltime >= 0.80 &
         sd_prop_intl < v_trade_inst_q1 &
         mean_intl_volume > x_intl_volume_threshold &
         exp_prop_big6_pre > 0.80
-      ~ "E",
+      ~ "B",
       
       TRUE ~ NA_character_
     )
@@ -510,17 +508,17 @@ soy_df_split2 <- soy_df_split %>%
 table(soy_df_split2$group_alltime[soy_df_split2$destination=="TOTAL" & soy_df_split2$year==2013])
 
 
-## 1.5) set new filters as main df ----
+## 1.4) set new filters as main df ----
 soy_df_split <- soy_df_split2
 
 # 2) Save before adding covariate data --------
 # rename alltime & 1-year for DiD
 df_alltime <- soy_df_split %>% 
   filter(
-    group_alltime %in% c("A", "E")
+    group_alltime %in% c("A", "B")
   )
 
-ls_munis_AE <- df_alltime %>% 
+ls_munis_AB <- df_alltime %>% 
   select(muni_id, group_alltime) %>% 
   unique()
 
@@ -538,18 +536,18 @@ saveRDS(
   paste0("../Data_Derived/df_did_", desc_DiD_abbv, ".rds")
 )
 
-# Save list of Municipalities with current A/E requirements filters 
-write.csv(ls_munis_AE,
+# Save list of Municipalities with current A/B requirements filters 
+write.csv(ls_munis_AB,
   paste0("../Data_Derived/ls_munis_", desc_DiD_abbv, ".csv"),
   row.names = FALSE
 )
 
 # save only list of muni codes 
-ls_munis_AE_onlycode <- ls_munis_AE %>% select(muni_id)
+ls_munis_AB_onlycode <- ls_munis_AB %>% select(muni_id)
 
-ls_ls_munis_AE_onlycode <- ls_munis_AE_onlycode$muni_id
+ls_ls_munis_AB_onlycode <- ls_munis_AB_onlycode$muni_id
 
-write.csv(ls_munis_AE_onlycode,
+write.csv(ls_munis_AB_onlycode,
           paste0("../Data_Derived/ls_munis_", desc_DiD_abbv, ".csv"),
           row.names = FALSE
 )
@@ -572,12 +570,12 @@ df_thresholds <- tibble(
 ) %>%
   rowwise() %>%
   mutate(
-    n_groupE_included = sum(
-      df_groupE$mean_intl_volume > threshold,
+    n_groupB_included = sum(
+      df_groupB$mean_intl_volume > threshold,
       na.rm = TRUE
     ),
-    n_groupE_excluded = sum(
-      df_groupE$mean_intl_volume <= threshold,
+    n_groupB_excluded = sum(
+      df_groupB$mean_intl_volume <= threshold,
       na.rm = TRUE
     )
   ) %>%
@@ -589,11 +587,11 @@ p <- ggplot(
   df_thresholds,
   aes(
     x = threshold,
-    y = n_groupE_included,
+    y = n_groupB_included,
     text = paste0(
       "Threshold: ", scales::comma(threshold),
-      "<br>Group E Included: ", n_groupE_included,
-      "<br>Group E Excluded: ", n_groupE_excluded
+      "<br>Group B Included: ", n_groupB_included,
+      "<br>Group B Excluded: ", n_groupB_excluded
     )
   )
 ) +
@@ -606,8 +604,8 @@ p <- ggplot(
   ) +
   labs(
     x = "Minimum Mean International Trade Volume",
-    y = "Group E Municipalities Included",
-    title = "Sensitivity of Group E Sample Size to Export Threshold"
+    y = "Group B Municipalities Included",
+    title = "Sensitivity of Group B Sample Size to Export Threshold"
   ) +
   theme_minimal()
 
@@ -615,8 +613,8 @@ ggplotly(p, tooltip = "text")
 
 # boxplot to show this 
 ggplot(
-  df_groupE,
-  aes(x = "Group E", y = mean_intl_volume)
+  df_groupB,
+  aes(x = "Group B", y = mean_intl_volume)
 ) +
   geom_violin(fill = "steelblue", alpha = 0.7) +
   geom_jitter(
@@ -633,16 +631,16 @@ ggplot(
 
 # get quantile for filter instead 
 quantile(
-  df_groupE$mean_intl_volume,
+  df_groupB$mean_intl_volume,
   probs = c(0.1, 0.25, 0.5)
 )
 
 # ggplot with lines at 10% quantile, arbitrary 1000 tonnes, and 25% quantile cutoff
-ggplot(df_groupE,
+ggplot(df_groupB,
        aes(mean_intl_volume)) +
   geom_histogram(bins = 30) +
-  geom_vline(xintercept = quantile(df_groupE$mean_intl_volume, 0.10), color = "blue") +
+  geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.10), color = "blue") +
   geom_vline(xintercept = 1000, color = "red") +
-  geom_vline(xintercept = quantile(df_groupE$mean_intl_volume, 0.25), color = "darkgreen") +
+  geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.25), color = "darkgreen") +
   scale_x_log10()
 
