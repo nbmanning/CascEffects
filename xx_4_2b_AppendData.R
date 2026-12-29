@@ -17,7 +17,7 @@ library(readr)
 folder_source <- "../Data_Source/"
 folder_derived <- "../Data_Derived/"
 # 1) Load Assigned data -----
-df_did <- readRDS(file.path(folder_derived, "df_did_AE_35PP_SDITL20_ITPG80L20_BIG6G80.rds"))
+df_did <- readRDS(file.path(folder_derived, "df_did_AB_35PP_SDITL20_ITPG80L20_BIG6G80.rds"))
 
 # double-check df_did has all years 
 # should return "0" if no missing values 
@@ -226,9 +226,17 @@ df_did_area_trans_cattle_pasture <- df_did_area_trans_cattle %>% left_join(df_ma
 # 5) Save Appended Data -------
 df_did_data <- df_did_area_trans_cattle_pasture
 
+# save full RDS
 saveRDS(
   df_did_data,
   file.path(folder_derived, "df_did_appendeddata.rds")
+)
+
+# save example CSV of structure 
+write.csv(
+  head(df_did_data, 5),
+  file.path(folder_derived, "ex_df_did_appendeddata.csv"),
+  row.names = FALSE
 )
   
 # END ################
