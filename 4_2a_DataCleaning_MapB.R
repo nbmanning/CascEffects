@@ -1,4 +1,4 @@
-# Name: xx_4_2a_DataCleaningMapB.R
+# Name: 4_2a_DataCleaningMapB.R
 # Purpose: Clean MapBiomas in a separate script because of file size. It is easier to do this an then export to be imported in other scripts. 
 # Created On: 12/18/26
 # Last Edited: 12/26
@@ -104,7 +104,7 @@ df_rvc1 <- df %>%
 
                             
 ## 3.3) Filter this down to relevant biomes/muni's -------
-load("../Data_Derived/muni_codes_cerr.Rdata")
+load(file.path(folder_derived, "muni_codes_cerr.Rdata"))
 #muni_codes_cerr <- read.csv(paste0(folder_derived, "ls_muni_codes_cerr_all.csv"))
 #muni_codes_cerr <- muni_codes_cerr %>% 
  # rename(geocode = x)
@@ -216,7 +216,7 @@ names(df_mapb_trans)
 # 4) Save RDS for joining --------
 saveRDS(
   df_mapb_trans,
-  file = "../Data_Derived/df_mapb8_trans_2yr3yr.rds"
+  file = file.path(folder_derived, "df_mapb8_trans_2yr3yr.rds")
 )
 
 # END ###########
