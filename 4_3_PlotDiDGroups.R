@@ -1,7 +1,7 @@
-# Name: xx_4_3_PlotDiDGroups.R
+# Name: 4_3_PlotDiDGroups.R
 # Purpose: Recreated manuscript figure by mapping groups and by creating line and violin plots
 # Created On: 12/18/26
-# Last Edited: 12/18/26
+# Last Edited: 12/29/26
 # Author: Nick Manning
 
 # # # # # # # # # # # # # # # # # # # # # # # # 
@@ -17,17 +17,21 @@ library(scales)
 library(patchwork)
 library(ggspatial)
 
+folder_source <- "../Data_Source/"
+folder_derived <- "../Data_Derived/" 
+folder_fig <- "../Figures/"
+
 # 1) Map ----------
 
 ## 1.0) Load Data -----
 # load data from 00_GetShapefiles.R 
-load("../Data_Derived/land_trans_shp.RData")
+load(file.path(folder_derived, "land_trans_shp.RData"))
 
 ## Load MATOPIBA outline 
-shp_muni_matopiba <- readRDS("../Data_Derived/shp_muni_matopiba.rds")
+shp_muni_matopiba <- readRDS(file.path(folder_derived, "shp_muni_matopiba.rds"))
 
 ## Load df of groups 
-df_did_data <- readRDS("../Data_Derived/df_did_appendeddata.rds") 
+df_did_data <- readRDS(file.path(folder_derived, "df_did_appendeddata.rds")) 
 
 
 ## 1.1) Clean & Join ------
@@ -45,6 +49,30 @@ sf_map_alltime_munis <- shp_muni_cerrado_wholemuni %>%
     by = "code_muni"
   )
 
+### 1.1.2) Get Lat/Long of 'sf' file -----
+# Step 1: Transform to a projected CRS appropriate for Brazil - get from EPSG4674
+sf_projected <- st_transform(sf_map_alltime_munis, 5880)
+
+# Step 2: Calculate centroids
+centroids <- st_centroid(sf_projected)
+
+# Step 3: Transform centroids back to geographic coordinates
+centroids <- st_transform(centroids, 4674)
+
+# Step 4: Extract longitude and latitude
+coords <- st_coordinates(centroids)
+
+# Step 5: Add coordinates to original sf dataframe
+sf_map_alltime_munis <- sf_map_alltime_munis %>%
+  mutate(
+    longitude = coords[, 1],
+    latitude = coords[, 2]
+  )
+
+saveRDS(
+  sf_map_alltime_munis,
+  file.path(file.path(folder_derived, "sf_map_alltime_munis.rds"))
+)
 
 ## 1.2) Plot Maps-------
 
@@ -156,7 +184,7 @@ df_did_data <- df_did_data %>%
     group_alltime %in% c("A", "B")
   )
 
-ls_munis_AE <- df_did_data %>% 
+ls_munis_AB <- df_did_data %>% 
   select(muni_id, group_alltime) %>% 
   unique()
 
@@ -188,7 +216,7 @@ df_summary <- df_did_data %>%
       xintercept = 2012,
       linetype = "dashed",
       linewidth = 0.35,
-      color = "grey40"
+      color = "red"
     )+
   scale_color_manual(
     values = colors_groups,
