@@ -134,7 +134,7 @@ muni_codes_cerr <- muni_codes_cerr$x
 # SOURCE NOTE: From IBGE, table 3939 
 
 csv_source_cattle <- read_csv(
-  paste0(folder_source, "IBGE/cattle_table3939_20072017.csv"),
+  paste0(folder_source, "cattle_table3939_20072017.csv"),
   col_names = FALSE,
   show_col_types = FALSE
 )
