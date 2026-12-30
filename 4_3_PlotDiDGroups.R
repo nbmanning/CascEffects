@@ -356,7 +356,7 @@ p_dist <- p_dist + guides(fill = "none")
 )
 
 ggsave(
-  filename = "../Figures/_Figure4_18x22.png",
+  filename = file.path(folder_fig, "_Figure4_18x22.png"),
   plot = p_fig,
   width = 22,
   height = 18,
