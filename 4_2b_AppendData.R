@@ -1,4 +1,4 @@
-# Name: xx_4_2b_AppendData.R
+# Name: 4_2b_AppendData.R
 # Purpose: Loads and cleans each df to append to the treatment assigned df 
 # Created On: 12/18/26
 # Last Edited: 12/26
@@ -113,7 +113,7 @@ df_did_area <- left_join(df_did, df_soyarea_p_trase, by = c('year', 'muni_id'))
 # 2) Append MapBiomas Land Transition Data (necessary?) -------
 # Merge df from DiD with df of RVCs to filter land change per category pre-post 
 #df_mapb <- read.csv() or readRDS()
-df_mapb_trans <- readRDS("../Data_Derived/df_mapb8_trans_2yr3yr.rds")
+df_mapb_trans <- readRDS(file.path(folder_derived, "df_mapb8_trans_2yr3yr.rds"))
 
 # make 'df_alltime' wide with domestic, intl, total as their own columns
 df_did_area_trans <- left_join(df_did_area, df_mapb_trans, by = c('year', 'muni_id'))
