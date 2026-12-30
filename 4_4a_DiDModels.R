@@ -1,4 +1,4 @@
-# Name: xx_4_4a_DiDModels.R
+# Name: 4_4a_DiDModels.R
 # Purpose: Run 2xT event study and TWFE models 
 # Created On: 12/18/26
 # Last Edited: 12/28/26
