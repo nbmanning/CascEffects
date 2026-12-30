@@ -68,8 +68,15 @@ folder_fig <- "../Figures/"
 # Load df from "append" scripts
 df_attgt <- readRDS(file.path(folder_derived, "df_did_appendeddata.rds"))
 
-# Load df from local folder -- uncomment if running locally 
-# df_attgt <- readRDS("df_did_appendeddata.rds")
+# get 'sf' to get lat/long
+sf_attgt <-  readRDS(file.path(folder_derived, "sf_map_alltime_munis.rds"))
+sf_attgt_latlong <- sf_attgt %>% 
+  select(code_muni, latitude, longitude) %>%
+  st_drop_geometry() %>% 
+  rename(muni_id = code_muni)
+  
+# add lat/long to df
+df_attgt <- df_attgt %>% left_join(sf_attgt_latlong, by = "muni_id")
 
 # Prepare Event Study data by marking treated vs. control 
 df_2t <- df_attgt %>%
@@ -103,13 +110,6 @@ m_1y_sum_twfe_clust_covpost <- feols(
   vcov = ~ muni_id)
 
 ### EQ. 2: 2xT Event Study with 2-Year Area  with clustered standard errors ######### 
-
-# XX PICK UP HERE: --------
-## Compare m_2y_sum_event_cov and m_2y_sum_event_cov_no2012 to see if 
-## (1) we need to include the :post variables 
-### -- YES because we include them in the equation
-## (2) how the results change without 2012. Really we shouldn't include 2012 if we are looking at 2-Year
-### -- need to remove after writing methods, results are actually slightly stronger without 2012 
 
 m_2y_sum_event_cov <- feols(
   soy_area_2yr_sum ~
@@ -463,11 +463,15 @@ modelsummary(
 
 # Prepare data
 t_df_attgt <- df_2t %>% 
-  filter(year >= 2007) %>% 
-  mutate(first.treat = if_else(group_alltime == "B", 2012, 0))
+  filter(year >= 2007) %>%
+  mutate(first.treat = if_else(group_alltime == "B", 2012, 0)) %>% 
+  filter(year != 2012)
+
 
 ### 4.1.1) Plot 95% CI -------
+
 # Estimate the CS Model 3 ways with the three estimation types provided by Baker et al., 2026
+
 # Make a function to run CS, varying the estimation type
 run_cs_95 <- function(method) {
   
@@ -481,17 +485,16 @@ run_cs_95 <- function(method) {
     data = t_df_attgt,
     panel = TRUE,
     
-    # CHANGED: Explicitly specify never-treated controls
+    # Explicitly specify never-treated controls
     control_group = "nevertreated",
     
     bstrap = TRUE,
     cband = TRUE,
     
-    # CHANGED: Added option for 90% CI
-    # alp = 0.10,
+    # Set to 95% CI here
     alp = 0.05,
     
-    # CHANGED: Actually vary the estimation method
+    # Actually vary the estimation method
     est_method = method,
     
     base_period = "universal",
@@ -502,7 +505,6 @@ run_cs_95 <- function(method) {
     # Aggregate to event time (dynamic)
     aggte(
       type = "dynamic",
-      #alp = 0.10,
       alp = 0.05,
       na.rm = TRUE
     ) %>% 
@@ -510,35 +512,31 @@ run_cs_95 <- function(method) {
     # Convert estimates to dataframe
     broom::tidy(conf.int = TRUE) %>% 
     
-    # CHANGED: Identify which estimator produced each result
+    # Identify which estimator produced each result
     mutate(
       type = method,
       
-      # CHANGED: Calculate pointwise 95% confidence intervals
+      # Calculate pointwise 95% confidence intervals
       point.conf.low.95 = estimate - 1.96 * std.error,
       point.conf.high.95 = estimate + 1.96 * std.error,
-      
-      # Calculate pointwise 90% confidence intervals
-      point.conf.low.90 = estimate - 1.645 * std.error,
-      point.conf.high.90 = estimate + 1.645 * std.error
     )
 }
 
 
 # Estimate using all three methods
-# CHANGED: Explicitly call purrr::map_dfr()
 out <- purrr::map_dfr(
   c("reg", "ipw", "dr"),
   run_cs_95
 )
 
 
-# CHANGED: Inspect results before plotting
+# Inspect results before plotting
 print(out)
 
 
-# Make plot for Figure 4 - 2xT Event Study with Covariates
+### PLOT ###
 
+# Make plot for Figure 4 - 2xT Event Study with Covariates
 p_cs_robustness_95 <- out %>% 
   
   # Refactor labels for plot
@@ -591,7 +589,7 @@ p_cs_robustness_95 <- out %>%
   
   scale_x_continuous(breaks = -5:5) + 
   
-  # CHANGED: Correct outcome label
+  # Correct outcome label
   labs(
     title = "Alternative DiD Estimators",
     subtitle = "2-Year Soybean Area with Covariates (95% CI)",
@@ -617,11 +615,13 @@ p_cs_robustness_95 <- out %>%
   )
 
 
-# CHANGED: Explicitly print the plot
+# Explicitly print the plot
 print(p_cs_robustness_95)
 
 ### 4.1.2) Plot 90% CI ---------
+
 # Estimate the CS Model 3 ways with the three estimation types provided by Baker et al., 2026
+
 # Make a function to run CS, varying the estimation type
 run_cs_90 <- function(method) {
   
@@ -635,17 +635,16 @@ run_cs_90 <- function(method) {
     data = t_df_attgt,
     panel = TRUE,
     
-    # CHANGED: Explicitly specify never-treated controls
+    # Explicitly specify never-treated controls
     control_group = "nevertreated",
     
     bstrap = TRUE,
     cband = TRUE,
     
-    # CHANGED: Added option for 90% CI
+    # set to 90% CI
      alp = 0.10,
-    #alp = 0.05,
-    
-    # CHANGED: Actually vary the estimation method
+
+    # Actually vary the estimation method
     est_method = method,
     
     base_period = "universal",
@@ -664,13 +663,9 @@ run_cs_90 <- function(method) {
     # Convert estimates to dataframe
     broom::tidy(conf.int = TRUE) %>% 
     
-    # CHANGED: Identify which estimator produced each result
+    # Identify which estimator produced each result
     mutate(
       type = method,
-      
-      # CHANGED: Calculate pointwise 95% confidence intervals
-      point.conf.low.95 = estimate - 1.96 * std.error,
-      point.conf.high.95 = estimate + 1.96 * std.error,
       
       # Calculate pointwise 90% confidence intervals
       point.conf.low.90 = estimate - 1.645 * std.error,
@@ -680,14 +675,13 @@ run_cs_90 <- function(method) {
 
 
 # Estimate using all three methods
-# CHANGED: Explicitly call purrr::map_dfr()
 out <- purrr::map_dfr(
   c("reg", "ipw", "dr"),
   run_cs_90
 )
 
 
-# CHANGED: Inspect results before plotting
+# Inspect results before plotting
 print(out)
 
 
@@ -745,7 +739,7 @@ p_cs_robustness_90 <- out %>%
   
   scale_x_continuous(breaks = -5:5) + 
   
-  # CHANGED: Correct outcome label
+  # Correct outcome label
   labs(
     title = "Alternative DiD Estimators",
     subtitle = "2-Year Soybean Area with Covariates (90% CI)",
@@ -771,7 +765,7 @@ p_cs_robustness_90 <- out %>%
   )
 
 
-# CHANGED: Explicitly print the plot
+# Explicitly print the plot
 print(p_cs_robustness_90)
 
 
@@ -863,15 +857,8 @@ theme_pnas <- theme_classic(base_family = "Arial", base_size = 11) +
 
 ## 5.1) Get Residuals from a given model ----
 
-# # Create df of residuals  
-# df_2t_resid <- df_2t %>%
-#   mutate(
-#     fitted = fitted(res_model),
-#     residual = resid(res_model)
-#   )
-
 # Create df of residuals
-## need to take these extra steps because we dropped 2012 from the model
+# NOTE: need to take these extra steps because we dropped 2012 from the model
 df_2t_resid <- df_2t %>%
   filter(year != 2012) %>%
   mutate(
@@ -897,6 +884,7 @@ df_2t_resid_2013 <- df_2t_resid %>%
     resid2013 = residual
   )
 
+#Residuals in 2015
 df_2t_resid_2015 <- df_2t_resid %>%
   filter(year == 2015) %>%
   select(
@@ -904,28 +892,9 @@ df_2t_resid_2015 <- df_2t_resid %>%
     fitted,
     resid2015 = residual
   )
-# Other Potential Residuals to explore
 
-## Mean Residual by Municipality
-# df_2t_resid_mean_muni <- df_2t_resid %>%
-#   group_by(muni_id) %>%
-#   summarize(
-#     mean_residual =
-#       mean(residual, na.rm = TRUE),
-#     .groups = "drop"
-#   )
-# 
-# 
 
 # # Mean Post-2012 Residuals
-# 
-# df_2t_resid_post <- df_2t %>%
-#   mutate(
-#     fitted = fitted(m_2y_sum_event_cov),
-#     residual = resid(m_2y_sum_event_cov)
-#   )
-
-
 df_2t_resid_post <- df_2t_resid %>%
   filter(year >= 2012) %>%
   group_by(muni_id) %>%
@@ -990,6 +959,7 @@ df_2t_resid_post <- df_2t_resid %>%
 #     ## Margins
 #     plot.margin = margin(10, 10, 10, 10)
 #   )
+
 ### 5.2.1) Event Study Residuals --------
 
 #### A) Histogram of residuals -----
@@ -1090,10 +1060,6 @@ load(file.path(folder_derived, "land_trans_shp.RData"))
 
 ## Join Residuals to Municipalities
 map_resid <- sf_map_alltime_munis %>%
-  # left_join(
-  #   df_2t_resid_post,
-  #   by = "muni_id"
-  # ) %>%
   left_join(
     df_2t_resid_2013,
     by = "muni_id"
@@ -1108,8 +1074,8 @@ map_resid <- sf_map_alltime_munis %>%
     by = "muni_id"
   )
 
-## Map Residuals ---
-## Residual Map for 2013
+### Map Residuals ###
+# Residual Map for 2013
 (p_map_resid <- ggplot(map_resid) +
   geom_sf(
     data = shp_muni_cerrado_wholemuni,
@@ -1135,9 +1101,6 @@ map_resid <- sf_map_alltime_munis %>%
     color = NA
   ) +
   scale_fill_gradient2(
-    #low = "blue",
-    #mid = "white",
-    #high = "red",
     low = "#2166AC",
     mid = "#F7F7F7",
     high = "#B2182B",
@@ -1192,6 +1155,7 @@ map_resid <- sf_map_alltime_munis %>%
 # 7) Spatial Autocorrelation ----
 
 ## 7.0) Set Spatial Weights -------
+
 ## Construct Spatial Weights to prep for Moran's I calculations 
 coords <- st_coordinates(
   st_centroid(map_resid)
@@ -1274,7 +1238,6 @@ moran.mc(
   lw_knn,
   nsim = 999
 )
-
 
 
 ## 7.2) Local Moran's I ------
@@ -1371,23 +1334,23 @@ table(map_resid$lisa_cluster)
 
 ### 7.3.2) Map LISA Clusters -----
 
-# matching Residual map
-lisa_colors <- c(
-  "High-High"       = "#B2182B",
-  "Low-Low"         = "#2166AC",
-  "High-Low"        = "#D6604D",
-  "Low-High"        = "#67A9CF",
-  "Not Significant" = "#E6E6E6"
-)
-
-# Standard from GeoDa
-lisa_colors <- c(
-  "High-High"       = "#FF0000",
-  "Low-Low"         = "#0000FF",
-  "High-Low"        = "#F4ADA8",
-  "Low-High"        = "#A7ADF9",
-  "Not Significant" = "#EEEEEE"
-)
+# # matching Residual map
+# lisa_colors <- c(
+#   "High-High"       = "#B2182B",
+#   "Low-Low"         = "#2166AC",
+#   "High-Low"        = "#D6604D",
+#   "Low-High"        = "#67A9CF",
+#   "Not Significant" = "#E6E6E6"
+# )
+# 
+# # Standard from GeoDa
+# lisa_colors <- c(
+#   "High-High"       = "#FF0000",
+#   "Low-Low"         = "#0000FF",
+#   "High-Low"        = "#F4ADA8",
+#   "Low-High"        = "#A7ADF9",
+#   "Not Significant" = "#EEEEEE"
+# )
 
 # Muted Standard from GeoDa
 lisa_colors <- c(
@@ -1497,7 +1460,7 @@ lisa_colors <- c(
 
 # 8) Save & Arrange Figures -----
 
-## 8.1) Table with model findings (Table 1) ----
+## 8.1a) Table with model findings (Table 1) ----
 
 # print model summary
 (table_summary <- modelsummary(
@@ -1533,7 +1496,33 @@ save_as_image(
   scale = 3
 )
 
+## 8.1b) Table with p-values for 2 x T --------
+library(tibble)
 
+year_results <- coeftable(m_2y_sum_event_cov) %>%
+  as.data.frame() %>%
+  rownames_to_column("term") %>%
+  filter(grepl("year::", term)) %>%
+  mutate(
+    year = as.numeric(sub(".*year::([0-9]{4}).*", "\\1", term))
+  ) %>%
+  select(
+    term,
+    year,
+    estimate = Estimate,
+    std_error = `Std. Error`,
+    p_value = `Pr(>|t|)`
+  )
+
+ci <- confint(m_2y_sum_event_cov, level = 0.95) %>%
+  as.data.frame() %>%
+  rownames_to_column("term")
+
+year_results <- year_results %>%
+  left_join(ci, by = "term") %>%
+  arrange(year)
+
+print(year_results)
 ## 8.2) Event Study Plot (Figure 5) -----
 
 ## plot and edit title 
@@ -1553,7 +1542,8 @@ iplot(
   m_2y_sum_event_cov,
   
   # Title and labels
-  main = "2xT Event Study: 2-Year Cumulative Soybean Area Increases between \nInternational Trade through TNCs and Domestic Trade",
+  # main = "2xT Event Study: 2-Year Cumulative Soybean Area Increases between \nInternational Trade through TNCs and Domestic Trade",
+  main = "",
   xlab = "",
   ylab = "Estimated Treatment Effect (ha) and 95% CI",
   
@@ -1683,7 +1673,7 @@ ggsave(
   bg = "white"
 )
 
-## 8.3.7) Export vector PDF ----
+### 8.3.7) Export vector PDF ----
 ggsave(
   filename = file.path(
     folder_fig,
@@ -1718,9 +1708,10 @@ m_attgt_table <- list(
   glance = data.frame()
 )
 
-# Add p-values and test statistics
-library(dplyr)
+# print p-value
+m_attgt_table$tidy
 
+# Add p-values and test statistics
 m_attgt_table$tidy <- m_attgt_table$tidy %>%
   mutate(
     statistic = estimate / std.error,
@@ -1765,35 +1756,60 @@ save_as_image(
 
 ## 8.5) Robustness checks -------
 
-# print model summary
-m_1y_sum_event_cov <- feols(
-  soy_area ~
-    i(year, treated, ref = 2011) +
-    cattle +
-    ha_pasture + 
-    cattle:post + 
-    ha_pasture:post|
-    muni_id + year,
-  data = df_2t %>%
-    filter(year >= 2007),
-  cluster = ~muni_id
-)
-modelsummary(
+### 8.5.1) SI Table for Annual vs. 2-Year --------
+table_event_1y_vs_2y <- modelsummary(
   list(
     "Annual Area Event-Study" = m_1y_sum_event_cov,
     "2-Year Sum Area Event-Study" = m_2y_sum_event_cov
   ),
-  stars = c('.' = .1, '*' = .05, '**' = .01))
+  output = "flextable",
+  stars = c('.' = .1, '*' = .05, '**' = .01),
+  )
 
+save_as_docx(table_event_1y_vs_2y, 
+             path = file.path(folder_fig, "_table_modelresults_wDynDidtable_event_1y_vs_2y.docx"))
 
-modelsummary(
+### 8.5.2) SI Table for 1-Year FE vs MLM ----
+# table_1y_fe_vs_mlm <- modelsummary(
+#   list(
+#     "1-Year FE with SE clustered on Muni and Cov x Post" = m_1y_sum_twfe_clust_covpost,
+#     "1-Year MLM" = m_1y_sum_mlm
+#   ),
+#   output = "flextable",
+#   stars = c('.' = .1, '*' = .05, '**' = .01))
+
+table_1y_fe_vs_mlm <- modelsummary(
+  
+  # add models to table 
   list(
-    "1-Year FE with SE clustered on Muni and Cov x Post" = m_1y_sum_twfe_clust_covpost,
-    "1-Year MLM" = m_1y_sum_mlm
+    "Annual Area TWFE" = m_1y_sum_twfe_clust_covpost, 
+    "Annual Area MLM" = m_1y_sum_mlm
   ),
-  stars = c('.' = .1, '*' = .05, '**' = .01))
+  
+  # cluster standard errors for TWFE and MLM (CR2 because of different number of municipalities per group)
+  vcov = list(
+    vcov(m_1y_sum_twfe_clust_covpost),
+    as.matrix(clubSandwich::vcovCR(m_1y_sum_mlm, type = "CR2"))
+  ),
+  
+  # omit the results from each year to more directly compare the results
+  coef_omit = "^factor\\(year\\)",
+  
+  # instead, just add rows to show that both have fixed effects 
+  add_rows = data.frame(
+    term = "Year Fixed Effects",
+    TWFE = "Yes",
+    MLM = "Yes"
+  ),
+  output = "flextable",
+  stars = c('.' = .1, '*' = .05, '**' = .01)
+)
+
+save_as_docx(table_1y_fe_vs_mlm, 
+             path = file.path(folder_fig, "_table_1y_fe_vs_mlm.docx"))
 
 
+### 8.5.3) SI Figure for Honest DiD ----
 ggsave(
   filename = file.path(
     folder_fig,
@@ -1806,4 +1822,45 @@ ggsave(
   #units = "cm",
   bg = "white"
 )
-table_honestdid
+
+ggsave(
+  filename = file.path(
+    folder_fig,
+    "_SIFig_Robustness_95.png"
+  ),
+  plot = p_cs_robustness_95,
+  width = 9,
+  height = 6,
+  dpi = 600,
+  #units = "cm",
+  bg = "white"
+)
+
+### 8.5.3) SI Table for Honest DiD ----
+str(table_honestdid)
+
+# save robust_ci as flextable instead
+table_honestdid <- robust_ci %>%
+  select(lb, ub, Mbar) %>%
+  mutate(
+    across(c(lb, ub), ~ round(.x, 2))
+  ) %>%
+  flextable::flextable() %>%
+  flextable::set_header_labels(
+    lb = "Lower Bound",
+    ub = "Upper Bound",
+    Mbar = "Relative Magnitude"
+  ) %>%
+  flextable::set_caption(
+    caption = "HonestDiD Sensitivity Analysis: 2-Year Soybean Area"
+  ) %>%
+  flextable::align(
+    align = "center",
+    part = "all"
+  ) %>%
+  flextable::theme_booktabs() %>%
+  flextable::autofit()
+
+save_as_docx(table_honestdid, 
+             path = file.path(folder_fig, "_table_honestdid.docx"))
+
