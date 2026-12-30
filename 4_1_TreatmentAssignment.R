@@ -1,7 +1,7 @@
-# Name: x_DiD
+# Name: 4_1_TreatmentAssignment.R
 # Purpose: Script to load in and clean TRASE data per municipality, calculate intl. & domestic exports, then perform a basic DiD calculation
 # Created On: 7/6/26
-# Last Edited: 7/6/26
+# Last Edited: December 2026
 # Author: Nick Manning
 
 # # # # # # # # # # # # # # # # # # # # # # # # 
@@ -526,14 +526,14 @@ ls_munis_AB <- df_alltime %>%
 # Save to CSV
 write.csv(
   df_alltime,
-  paste0("../Data_Derived/df_did_", desc_DiD_abbv, ".csv"),
+  paste0(file.path(folder_derived, "df_did_", desc_DiD_abbv, ".csv")),
   row.names = FALSE
 )
 
 # Save for future R analyses
 saveRDS(
   df_alltime,
-  paste0("../Data_Derived/df_did_", desc_DiD_abbv, ".rds")
+  paste0(file.path(folder_derived, "df_did_", desc_DiD_abbv, ".rds"))
 )
 
 # Save list of Municipalities with current A/B requirements filters 
@@ -553,94 +553,93 @@ write.csv(ls_munis_AB_onlycode,
 )
 
 
-# X) Future work / paths ----- 
-
-## X1) KF suggestion: Instead of keeping only munis with 3 out of 5, keep all but weight them differently based on the amount of data they have -------
-
-## X2) Sensitivity Analysis for threshold filter -----
-
-### Optional sensitivity analysis for raw intl. trade volume threshold filter
-thresh_max <- 200000
-thresh_int <- 250
-thresh_ex <- x_intl_volume_threshold
-
-# Evaluate a range of possible thresholds
-df_thresholds <- tibble(
-  threshold = seq(0, thresh_max, by = thresh_int)
-) %>%
-  rowwise() %>%
-  mutate(
-    n_groupB_included = sum(
-      df_groupB$mean_intl_volume > threshold,
-      na.rm = TRUE
-    ),
-    n_groupB_excluded = sum(
-      df_groupB$mean_intl_volume <= threshold,
-      na.rm = TRUE
-    )
-  ) %>%
-  ungroup()
-
-library(plotly)
-
-p <- ggplot(
-  df_thresholds,
-  aes(
-    x = threshold,
-    y = n_groupB_included,
-    text = paste0(
-      "Threshold: ", scales::comma(threshold),
-      "<br>Group B Included: ", n_groupB_included,
-      "<br>Group B Excluded: ", n_groupB_excluded
-    )
-  )
-) +
-  geom_line(linewidth = 1) +
-  geom_point(size = 2) +
-  geom_vline(
-    xintercept = thresh_ex,
-    linetype = "dashed",
-    color = "red"
-  ) +
-  labs(
-    x = "Minimum Mean International Trade Volume",
-    y = "Group B Municipalities Included",
-    title = "Sensitivity of Group B Sample Size to Export Threshold"
-  ) +
-  theme_minimal()
-
-ggplotly(p, tooltip = "text")
-
-# boxplot to show this 
-ggplot(
-  df_groupB,
-  aes(x = "Group B", y = mean_intl_volume)
-) +
-  geom_violin(fill = "steelblue", alpha = 0.7) +
-  geom_jitter(
-    width = 0.1,
-    alpha = 0.5
-  ) +
-  geom_hline(yintercept = x_intl_volume_threshold, color = "darkgreen", linetype = "dashed") +
-  labs(
-    x = NULL,
-    y = "Mean International Trade Volume"
-  ) +
-  scale_y_log10()+
-  theme_minimal()
-
-# get quantile for filter instead 
-quantile(
-  df_groupB$mean_intl_volume,
-  probs = c(0.1, 0.25, 0.5)
-)
-
-# ggplot with lines at 10% quantile, arbitrary 1000 tonnes, and 25% quantile cutoff
-ggplot(df_groupB,
-       aes(mean_intl_volume)) +
-  geom_histogram(bins = 30) +
-  geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.10), color = "blue") +
-  geom_vline(xintercept = 1000, color = "red") +
-  geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.25), color = "darkgreen") +
-  scale_x_log10()
-
+# # X) Future work / paths ----- 
+# 
+# ## X1) KF suggestion: Instead of keeping only munis with 3 out of 5, keep all but weight them differently based on the amount of data they have -------
+# 
+# ## X2) Sensitivity Analysis for threshold filter -----
+# 
+# ### Optional sensitivity analysis for raw intl. trade volume threshold filter
+# thresh_max <- 200000
+# thresh_int <- 250
+# thresh_ex <- x_intl_volume_threshold
+# 
+# # Evaluate a range of possible thresholds
+# df_thresholds <- tibble(
+#   threshold = seq(0, thresh_max, by = thresh_int)
+# ) %>%
+#   rowwise() %>%
+#   mutate(
+#     n_groupB_included = sum(
+#       df_groupB$mean_intl_volume > threshold,
+#       na.rm = TRUE
+#     ),
+#     n_groupB_excluded = sum(
+#       df_groupB$mean_intl_volume <= threshold,
+#       na.rm = TRUE
+#     )
+#   ) %>%
+#   ungroup()
+# 
+# library(plotly)
+# 
+# p <- ggplot(
+#   df_thresholds,
+#   aes(
+#     x = threshold,
+#     y = n_groupB_included,
+#     text = paste0(
+#       "Threshold: ", scales::comma(threshold),
+#       "<br>Group B Included: ", n_groupB_included,
+#       "<br>Group B Excluded: ", n_groupB_excluded
+#     )
+#   )
+# ) +
+#   geom_line(linewidth = 1) +
+#   geom_point(size = 2) +
+#   geom_vline(
+#     xintercept = thresh_ex,
+#     linetype = "dashed",
+#     color = "red"
+#   ) +
+#   labs(
+#     x = "Minimum Mean International Trade Volume",
+#     y = "Group B Municipalities Included",
+#     title = "Sensitivity of Group B Sample Size to Export Threshold"
+#   ) +
+#   theme_minimal()
+# 
+# ggplotly(p, tooltip = "text")
+# 
+# # boxplot to show this 
+# ggplot(
+#   df_groupB,
+#   aes(x = "Group B", y = mean_intl_volume)
+# ) +
+#   geom_violin(fill = "steelblue", alpha = 0.7) +
+#   geom_jitter(
+#     width = 0.1,
+#     alpha = 0.5
+#   ) +
+#   geom_hline(yintercept = x_intl_volume_threshold, color = "darkgreen", linetype = "dashed") +
+#   labs(
+#     x = NULL,
+#     y = "Mean International Trade Volume"
+#   ) +
+#   scale_y_log10()+
+#   theme_minimal()
+# 
+# # get quantile for filter instead 
+# quantile(
+#   df_groupB$mean_intl_volume,
+#   probs = c(0.1, 0.25, 0.5)
+# )
+# 
+# # ggplot with lines at 10% quantile, arbitrary 1000 tonnes, and 25% quantile cutoff
+# ggplot(df_groupB,
+#        aes(mean_intl_volume)) +
+#   geom_histogram(bins = 30) +
+#   geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.10), color = "blue") +
+#   geom_vline(xintercept = 1000, color = "red") +
+#   geom_vline(xintercept = quantile(df_groupB$mean_intl_volume, 0.25), color = "darkgreen") +
+#   scale_x_log10()
