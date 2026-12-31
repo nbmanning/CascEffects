@@ -433,8 +433,8 @@ table_result <- result_final %>%
     `Difference (2011/2012 - 2012/2013)` = diff_20122013,
     `% Difference (2011/2012 - 2012/2013)` = diff_20122013_pct,
     `Avg Previous 5-Year Conversions` = avg_prev5yr_trans,
-    `Difference (2011/2012 Compared to 5-Year Avg)` = diff_5yr,
-    `% Difference (2011/2012 Compared to 5-Year Avg)` = dff_5yr_pct,
+    `Difference (2012/2013 Compared to 5-Year Avg)` = diff_5yr,
+    `% Difference (2012/2013 Compared to 5-Year Avg)` = dff_5yr_pct,
     Description = desc
   ) %>%
   mutate(
