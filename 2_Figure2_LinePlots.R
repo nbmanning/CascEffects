@@ -249,7 +249,7 @@ df2_yield_USMW_BRCerr <- F_add_marketyear(df_yield_USMW_BRCerr, yr, country)
   x_var = harvest_marketyr, y_var = yield/1000, group_var = country,
   title = "Annual Regional Soybean Yield",
   subtitle = "Data Sources: USDA-NASS & SIDRA",
-  y_axis_title = "Reg. Soybean Yield (1000 kg/ha)"
+  y_axis_title = "Reg. Yield (1000 kg/ha)"
 ))
 
 
@@ -379,7 +379,10 @@ df_trans_to_soy_BRCerr_muni <- df_trans_to_soy_BRCerr_muni %>%
       x = "",
       y = "Cerrado Land Conversion (Mha)"
     )+
-    theme(legend.position= c(0.9, 0.4), legend.title = element_blank())+
+    theme(
+      #legend.position= c(0.9, 0.4), 
+      legend.position = "bottom",    
+      legend.title = element_blank())+
     theme(axis.text.x = element_text(angle = 90, vjust = 0.8))
 
 )
@@ -534,8 +537,188 @@ df_biodiv_out_ex <- df_biodiv_out %>%
   )
 
 # 4: Arrange Plots ------------
+(p_trans_tosoy <-
+   ggplot(df_trans_to_soy_BRCerr_muni, aes(x=yr, y=trans/1000000, color = to_level_4)) +
+   geom_point(size = pt_size, aes(shape = to_level_4)) +
+   geom_line() + 
+   geom_vline(aes(xintercept = br_int_yr), color = "red",
+              linetype="dashed", linewidth=0.5)+
+   
+   scale_color_manual(
+     name = "",
+     values = c(
+       Pasture = "darkgreen",
+       Soy = "purple"),
+     breaks = c("Pasture", "Soy"))+
+   
+   scale_shape_manual(
+     name = "",
+     values = c(Pasture = 15, Soy = 23),
+     breaks = c("Pasture", "Soy")
+   ) +
+   
+   scale_x_continuous(breaks = breaks2, labels = labels2)+
+   
+   theme_bw()+  
+   labs(
+     title = "Annual Cerrado Land Conversion to Pasture or Soy",
+     subtitle = "Data Source: Aggregated from municipality-level MapBiomas",
+     x = "",
+     y = "Cerrado Land Conversion (Mha)"
+   )+
+   theme(
+     #legend.position= c(0.9, 0.4), 
+     legend.position = "bottom",    
+     legend.title = element_blank())+
+   theme(axis.text.x = element_text(angle = 90, vjust = 0.8))
+ 
+) 
 
 ## 4.1: Arrange Final Figure ----
+
+# Reduce point sizes across all plots
+theme_point_size <- function(p, size = 1.3) {
+  for (i in seq_along(p$layers)) {
+    if (inherits(p$layers[[i]]$geom, "GeomPoint")) {
+      p$layers[[i]]$aes_params$size <- size
+    }
+  }
+  return(p)
+}
+
+# Apply to individual plots
+p_yield_usmwbrcerr <- theme_point_size(p_yield_usmwbrcerr)
+p_prod_regional <- theme_point_size(p_prod_regional)
+p_prod_national <- theme_point_size(p_prod_national)
+p_price_usmwbrcerr <- theme_point_size(p_price_usmwbrcerr)
+p_area_h_regional <- theme_point_size(p_area_h_regional)
+p_exportqty_usbr_toworld <- theme_point_size(p_exportqty_usbr_toworld)
+p_trans_deforest <- theme_point_size(p_trans_deforest)
+p_trans_tosoy <- theme_point_size(p_trans_tosoy)
+
+# Set consistent text sizes for PNAS
+theme_text_sizes <- theme(
+  
+  # Remove titles
+  plot.title = element_blank(),
+  plot.subtitle = element_blank(),
+  
+  # X-axis
+  axis.title.x = element_text(size = 10),
+  axis.text.x = element_text(size = 8),
+  
+  # Y-axis
+  axis.title.y = element_text(size = 9),
+  axis.text.y = element_text(size = 9),
+  
+  # Reduce margins around each subplot
+  plot.margin = margin(3, 3, 3, 3, unit = "pt"),
+  
+  # Consistent legend formatting
+  legend.text = element_text(size = 10),
+  legend.title = element_text(size = 10)
+)
+
+# Arrange panels
+p1 <-
+  (p_yield_usmwbrcerr +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  plot_spacer() +
+  
+  (p_prod_regional +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  (p_prod_national +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  plot_spacer() +
+  
+  (p_price_usmwbrcerr +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  (p_area_h_regional +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  plot_spacer() +
+  
+  (p_exportqty_usbr_toworld +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  (p_trans_deforest +
+     theme(legend.position = "none") +
+     theme_text_sizes) +
+  
+  plot_spacer() +
+  
+  (p_trans_tosoy +
+   theme_text_sizes +
+   theme(
+     legend.position = "inside",
+     legend.position.inside = c(0.35, 0.32),
+     legend.justification = c(1, 0),
+     legend.background = element_blank(),
+     legend.key = element_blank(),
+     legend.title = element_blank(),
+     legend.text = element_text(size = 6)
+   ))
+
+# Layout
+p2 <- p1 +
+  plot_layout(
+    nrow = 4,
+    widths = c(1, 0.08, 1)) 
+
+# Add panel labels
+p2 <- p2 +
+  plot_annotation(
+    tag_levels = "A"
+  ) &
+  theme(
+    plot.tag = element_text(
+      size = 16,
+      face = "bold"
+    )#,
+   # plot.tag.position = c(-0.04, 1.02)
+  )
+
+## 4.2: Save Final Figure ----
+
+# Vector version (recommended)
+ggsave(
+  filename = paste0(
+    path_figures,
+    "_XXFig2_soybeanstats_harvestmarketyear.pdf"
+  ),
+  plot = p2,
+  width = 18,
+  height = 22,
+  units = "cm",
+  device = cairo_pdf,
+  bg = "white"
+)
+
+# High-resolution PNG version
+ggsave(
+  filename = paste0(
+    path_figures,
+    "_XX_soybeanstats_harvestmarketyear.png"
+  ),
+  plot = p2,
+  width = 18,
+  height = 22,
+  units = "cm",
+  dpi = 600,
+  bg = "white"
+)
+
+## 4.1: (old) Arrange Final Figure ----
 # Set themes
 theme_text_sizes <- theme(
   # Set size and style for the title
@@ -565,15 +748,33 @@ p1 <-
 
 # re-arrange plots to fit correctly with margins
 p2 <- p1 +
-  plot_layout(nrow = 4, widths = c(1, 0.2, 1))
+  plot_layout(nrow = 4, widths = c(1, 0.08, 1))
 
 # add tags
 p2 <- p2 + 
-  plot_annotation(tag_levels = 'a') & 
-  theme(plot.tag = element_text(size = 36))
+  plot_annotation(tag_levels = 'A') & 
+  theme(plot.tag = element_text(size = 16))
 
-## 4.2: Save Final Figure -----
+
+################
+
+
+
+## 4.2: Save Final Figure
 ggsave(filename = paste0(path_figures, "soybeanstats_harvestmarketyear.png"),
-       p2, height = 22, width = 19, 
+       p2, height = 22, width = 18, 
        dpi = 300)  
+
+ggsave(
+  filename = paste0(
+    path_figures,
+    "_XFig2_soybeanstats_harvestmarketyear.pdf"
+  ),
+  plot = p2,
+  width = 18,
+  height = 22,
+  units = "cm",
+  device = cairo_pdf,
+  bg = "white"
+)
 

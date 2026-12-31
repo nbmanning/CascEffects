@@ -217,11 +217,11 @@ t <- rbind(
   F_calc_diff(sf, 2012, 2015),
   F_calc_diff(sf, 2012, 2017),
   F_calc_diff(sf, 2012, 2022)
-) %>%
-  mutate(
-    production_diff = production_diff / 1000,
-    area_diff = area_diff / 1000
-  )
+) #%>%
+  # mutate(
+  #   production_diff = production_diff / 1000,
+  #   area_diff = area_diff / 1000
+  # )
 
 
 F_facet <- function(data, var, units){
@@ -311,12 +311,20 @@ pf_yield <- pf_yield +
 
 # Plot on a grid - add legend after as three have NA's
 p1 <- pf_prod + pf_yield + pf_area 
-p1 <- p1 + plot_layout(nrow = 3) + plot_annotation(tag_levels = 'a')
+p1 <- p1 + 
+  plot_layout(nrow = 3) + 
+  plot_annotation(tag_levels = 'A')&
+  theme(
+    plot.tag = element_text(
+      size = 16,
+      face = "bold"
+    )
+  )
 
 # ggsave(paste0(folder_figures, "_gg_facet_soy_yap_2013_2015_2017_2022.png"),
 #        plot = p1, width = 14, height = 12)
 
 # save to different dimensions (18x22)
-ggsave(paste0(folder_figures, "_XX_gg_facet_soy_yap_2013_2015_2017_2022.png"),
+ggsave(paste0(folder_figures, "_s2_gg_facet_soy_yap_2013_2015_2017_2022.png"),
        plot = p1, width = 22, height = 18, units = "cm", dpi = 300,
        device = ragg::agg_png, scaling = 0.6)
